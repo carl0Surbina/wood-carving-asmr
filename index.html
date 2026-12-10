@@ -374,7 +374,8 @@ const Sfx = {
    ============================================================================= */
 const canvas = document.getElementById('gl');
 /* ---- power: battery saver (lower carving grid, lower pixel ratio, 30/40 fps) ---- */
-const WEAK_DEVICE = (() => { const c = navigator.hardwareConcurrency || 8, m = navigator.deviceMemory || 8; return c <= 4 || m <= 3; })();
+// weak = really few cores, or tiny RAM, or few cores AND little RAM. Many current mid-range phones report deviceMemory 4 (Chrome rounds down and caps it) and 8 cores, so memory <= 4 alone is NOT weak.
+const WEAK_DEVICE = (() => { const c = navigator.hardwareConcurrency || 8, m = navigator.deviceMemory || 8; return c <= 2 || m <= 2 || (c <= 4 && m <= 4); })();
 let ECO = false;
 try { const sv = localStorage.getItem('whittle-eco'); ECO = sv === null ? WEAK_DEVICE : sv === '1'; } catch (e) { ECO = WEAK_DEVICE; }
 if (params.get('eco') === '1') ECO = true; if (params.get('eco') === '0') ECO = false;
@@ -493,16 +494,21 @@ function localToGlobal(ci, li) { const [x0, y0, z0] = chunkCoords(ci); const lx 
 /* ---- meshing: workers + one Mesh per chunk ---- */
 const logGroup = new THREE.Group(); scene.add(logGroup);
 const chunkMesh = new Array(V.NCH).fill(null), chunkVer = new Int32Array(V.NCH), chunkBusy = new Uint8Array(V.NCH), chunkDirty = new Uint8Array(V.NCH);
-const PERF = { meshMs: [], initMs: 0, firstMeshMs: 0, stampMs: [], tris: 0, jobs: 0 };
-const NWORKERS = (IS_TOUCH || ECO) ? 2 : Math.min(4, Math.max(2, (navigator.hardwareConcurrency || 4) - 1));
+const PERF = { meshMs: [], initMs: 0, firstMeshMs: 0, stampMs: [], tris: 0, jobs: 0, dispMs: [], lat: [], latShown: [], shownAt: [], pend: [], near: [] };
+const FOCUS = [0, 0, 0];   // chunk coords of the latest carve stamp
+const dirtyList = [];       // chunks that may be dirty (compacted on every pump)
+const bufPool = [];         // padded-block buffers handed back by the workers, reused to avoid allocating 300 KB per job   // lat: carve->geometry applied, latShown: carve->frame rendered with it
+const LATDBG = params.get('latdbg') === '1';   // ?latdbg=1 turns on carve->visible latency measurement (tests only; no cost otherwise)
+const chunkDirtyT = new Float64Array(V.NCH), chunkJobT = new Float64Array(V.NCH);
+const NWORKERS = +params.get('workers') || (ECO ? 2 : Math.min(4, Math.max(2, (navigator.hardwareConcurrency || 4) - 1)));   // battery saver keeps 2; capable phones get min(4, cores - 1)
 const WORKERS = Array.from({ length: NWORKERS }, () => { const w = new Worker('js/vox_mesher.js'); w.busy = 0; w.onmessage = onMeshed; w.onerror = (e) => console.error('mesher', e.message); return w; });
 let pendingJobs = 0, firstMeshT0 = 0, firstMeshDone = false;
 function markDirtyBox(x0, y0, z0, x1, y1, z1) {   // cell range (inclusive) changed -> chunks whose padded block sees it
-  wake();
+  wake(); const _now = performance.now(); FOCUS[0] = (x0 + x1) / 2 / CS; FOCUS[1] = (y0 + y1) / 2 / CS; FOCUS[2] = (z0 + z1) / 2 / CS;
   const cx0 = Math.max(0, Math.floor((x0 - VPAD) / CS)), cx1 = Math.min(V.CX - 1, Math.floor((x1 + VPAD) / CS));
   const cy0 = Math.max(0, Math.floor((y0 - VPAD) / CS)), cy1 = Math.min(V.CY - 1, Math.floor((y1 + VPAD) / CS));
   const cz0 = Math.max(0, Math.floor((z0 - VPAD) / CS)), cz1 = Math.min(V.CZ - 1, Math.floor((z1 + VPAD) / CS));
-  for (let cz = cz0; cz <= cz1; cz++) for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++) chunkDirty[cx + V.CX * (cy + V.CY * cz)] = 1;
+  for (let cz = cz0; cz <= cz1; cz++) for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++) { const ci = cx + V.CX * (cy + V.CY * cz); if (!chunkDirty[ci]) { if (LATDBG) chunkDirtyT[ci] = _now; dirtyList.push(ci); } chunkDirty[ci] = 1; }
 }
 function chunkHasSurface(ci) {
   const [x0, y0, z0] = chunkCoords(ci); let neg = false, pos = false;
@@ -512,7 +518,7 @@ function chunkHasSurface(ci) {
   return false;
 }
 function buildBlock(ci) {
-  const [x0, y0, z0] = chunkCoords(ci), S = CS + 2 * VPAD, out = new Float32Array(S * S * S);
+  const [x0, y0, z0] = chunkCoords(ci), S = CS + 2 * VPAD, out = bufPool.pop() || new Float32Array(S * S * S);
   const { NX, NY, NZ, F, B } = V;
   for (let lz = 0; lz < S; lz++) { const z = z0 - VPAD + lz;
     for (let ly = 0; ly < S; ly++) { const y = y0 - VPAD + ly, o = S * (ly + S * lz);
@@ -521,25 +527,38 @@ function buildBlock(ci) {
       for (let lx = 0; lx < S; lx++) { const x = x0 - VPAD + lx; out[o + lx] = x < 0 || x >= NX ? B : F[base + x]; } } }
   return out;
 }
-let lastPump = -1e9; const MESH_GAP = IS_TOUCH ? 50 : 33;      // ms between mesh dispatches while a stroke is in progress (jobs are coalesced)
+// While a stroke is in progress, dispatch mesh jobs at most every MESH_GAP ms (repeated stamps on the same chunks become one job).
+// The first dispatch of a stroke goes out immediately, jobs are sent straight from the input handler and from each worker reply
+// (no waiting for the next animation frame), and a timer covers the rest of the gap.
+let lastPump = -1e9; const MESH_GAP = +params.get('gap') || (ECO ? 50 : IS_TOUCH ? 16 : 33), MESH_QUEUE = +params.get('queue') || 1, MESH_PRIO = params.get('prio') || 'near';
+let pumpTimer = 0;
+function schedulePump(ms) { if (pumpTimer) return; pumpTimer = setTimeout(() => { pumpTimer = 0; pumpMeshing(); }, Math.max(1, ms)); }
+function chunkNear(ci) { return Math.max(Math.abs((ci % V.CX) + 0.5 - FOCUS[0]), Math.abs((((ci / V.CX) | 0) % V.CY) + 0.5 - FOCUS[1]), Math.abs(((ci / (V.CX * V.CY)) | 0) + 0.5 - FOCUS[2])); }
 function pumpMeshing(now = performance.now()) {
   if (document.hidden) return;
-  // during a stroke, re-mesh at most every MESH_GAP ms so repeated stamps on the same chunks become one job
-  if (current && firstMeshDone && now - lastPump < MESH_GAP) return;
+  if (current && firstMeshDone && now - lastPump < MESH_GAP) { if (dirtyList.length) schedulePump(MESH_GAP - (now - lastPump)); return; }
+  let n = 0; for (let i = 0; i < dirtyList.length; i++) { const ci = dirtyList[i]; if (chunkDirty[ci]) dirtyList[n++] = ci; } dirtyList.length = n;
+  if (!n) return;
+  if (n > 1 && n <= 96 && MESH_PRIO !== 'none') {   // chunks under the active stroke first (then the longest-waiting ones), so nothing near the finger starves
+    if (MESH_PRIO === 'fifo') dirtyList.sort((a, b) => chunkDirtyT[a] - chunkDirtyT[b]);
+    else dirtyList.sort((a, b) => ((chunkNear(a) <= 1.01 ? 0 : 1e9) + chunkDirtyT[a]) - ((chunkNear(b) <= 1.01 ? 0 : 1e9) + chunkDirtyT[b]));
+  }
   let sent = false;
-  for (let ci = 0; ci < V.NCH; ci++) {
+  for (let i = 0; i < n; i++) {
+    const ci = dirtyList[i];
     if (!chunkDirty[ci] || chunkBusy[ci]) continue;
-    const w = WORKERS.reduce((a, b) => (b.busy < a.busy ? b : a)); if (w.busy >= 2) break;
-    chunkDirty[ci] = 0;
+    const w = WORKERS.reduce((a, b) => (b.busy < a.busy ? b : a)); if (w.busy >= MESH_QUEUE) break;
+    chunkDirty[ci] = 0; if (LATDBG) chunkJobT[ci] = chunkDirtyT[ci];
     if (!chunkHasSurface(ci)) { setChunkGeometry(ci, null); continue; }
     const data = buildBlock(ci); chunkBusy[ci] = 1; w.busy++; pendingJobs++; PERF.jobs++;
     w.postMessage({ ci, ver: ++chunkVer[ci], data, S: CS + 2 * VPAD, PAD: VPAD, CS, h: V.h, org: [V.x0, V.y0, V.z0], c0: chunkCoords(ci) }, [data.buffer]);
     w.lastSent = performance.now(); sent = true;
   }
   if (sent) lastPump = now;
+  for (let i = 0; i < dirtyList.length; i++) if (chunkDirty[dirtyList[i]]) { schedulePump(current ? MESH_GAP : 0); break; }   // more chunks waiting (workers busy / throttled): come back for them, even if no input or frame arrives
 }
 function onMeshed(e) {
-  const m = e.data; this.busy--; pendingJobs--; chunkBusy[m.ci] = 0; PERF.meshMs.push(m.ms); if (PERF.meshMs.length > 400) PERF.meshMs.shift();
+  const m = e.data; this.busy--; pendingJobs--; chunkBusy[m.ci] = 0; if (m.buf && bufPool.length < 12) bufPool.push(m.buf); if (LATDBG && firstMeshDone) PERF.pend.push([chunkJobT[m.ci], performance.now(), Math.max(Math.abs((m.ci % V.CX) + 0.5 - FOCUS[0]), Math.abs((((m.ci / V.CX) | 0) % V.CY) + 0.5 - FOCUS[1]), Math.abs(((m.ci / (V.CX * V.CY)) | 0) + 0.5 - FOCUS[2])) <= 1.01]); PERF.meshMs.push(m.ms); if (PERF.meshMs.length > 400) PERF.meshMs.shift();
   if (!m.idx.length) setChunkGeometry(m.ci, null);
   else {
     const g = new THREE.BufferGeometry();
@@ -548,6 +567,7 @@ function onMeshed(e) {
   }
   if (!firstMeshDone && pendingJobs === 0 && !chunkDirty.some((x) => x)) { firstMeshDone = true; PERF.firstMeshMs = performance.now() - firstMeshT0; }
   shadowDirty = true; wake();
+  if (dirtyList.length) pumpMeshing();   // a worker just freed up: send the next chunk now
 }
 function setChunkGeometry(ci, g) {
   let mesh = chunkMesh[ci];
@@ -555,7 +575,7 @@ function setChunkGeometry(ci, g) {
   if (!mesh) { mesh = new THREE.Mesh(g, logMat); mesh.castShadow = true; mesh.receiveShadow = true; chunkMesh[ci] = mesh; logGroup.add(mesh); }
   else { mesh.geometry.dispose(); mesh.geometry = g; }
 }
-function remeshAll() { chunkDirty.fill(1); firstMeshDone = false; firstMeshT0 = performance.now(); }
+function remeshAll() { chunkDirty.fill(1); dirtyList.length = 0; for (let i = 0; i < V.NCH; i++) { dirtyList.push(i); chunkDirtyT[i] = performance.now(); } firstMeshDone = false; firstMeshT0 = performance.now(); }
 function triCount() { let n = 0; for (const m of chunkMesh) if (m) n += m.geometry.index.count / 3; return n; }
 
 /* ---- sampling + ray marching (object space) ---- */
@@ -979,7 +999,7 @@ function applyDiff(st, useNew) {
 function undo() { wake(); if (current) endStroke(); if (!strokes.length) return; const s = strokes.pop(); applyDiff(s, false); redoStack.push(s); refreshHistoryUI(); toast('undone'); }
 function redo() { wake(); if (!redoStack.length) return; const s = redoStack.pop(); applyDiff(s, true); strokes.push(s); refreshHistoryUI(); toast('restored'); }
 function resetBlock() { current = null; strokeSnap = null; strokeChanged.clear(); strokes = []; redoStack = []; initField(); remeshAll(); refreshHistoryUI(); toast('fresh block'); }
-function beginStroke() { current = { tool: toolKey, stamps: 0, path: [] }; strokeSnap = new Map(); strokeChanged.clear(); redoStack = []; refreshHistoryUI(); }
+function beginStroke() { lastPump = -1e9; current = { tool: toolKey, stamps: 0, path: [] }; strokeSnap = new Map(); strokeChanged.clear(); redoStack = []; refreshHistoryUI(); }
 function endStroke() {
   if (!current) return;
   const chunks = [];
@@ -989,7 +1009,7 @@ function endStroke() {
     if (idx.length) chunks.push({ ci, idx: new Uint16Array(idx), ov: new Float32Array(ov), nv: new Float32Array(nv) });
   }
   if (chunks.length) strokes.push({ tool: current.tool, stamps: current.stamps, chunks, cells: chunks.reduce((a, c) => a + c.idx.length, 0) });
-  current = null; strokeSnap = null; strokeChanged.clear(); refreshHistoryUI();
+  current = null; strokeSnap = null; strokeChanged.clear(); refreshHistoryUI(); pumpMeshing();   // stroke over: flush whatever is still waiting
 }
 function cancelStroke(maxStamps) {
   if (current && current.stamps <= maxStamps && strokeSnap) {   // roll back an accidental tap before a pinch
@@ -1200,6 +1220,7 @@ function carveAt(p, x, y, first) {
     stampSeg(p, L, h, d / 0.05, passDepth(p, h)); p.lastH = h; p.dwell = 0; p.still = performance.now();
   }
   p.px = x; p.py = y;
+  pumpMeshing();   // send the fresh cuts to the mesher right away instead of waiting for the next frame
 }
 // holding the tool still keeps working the same spot a little deeper (makes holes and notches)
 function dwellCarve(p, now) {
@@ -1381,6 +1402,7 @@ function step(now) {
   frameTimes.push(dt); if (frameTimes.length > 240) frameTimes.shift();
   if (shadowDirty) { renderer.shadowMap.needsUpdate = true; shadowDirty = false; PWR.shadowUpdates++; }
   renderer.render(scene, camera);
+  if (LATDBG && PERF.pend.length) { const t = performance.now(); for (const [t0, ta, nr] of PERF.pend) { if (nr) PERF.near.push(t - t0); PERF.lat.push(ta - t0); PERF.latShown.push(t - t0); PERF.shownAt.push(t); } PERF.pend.length = 0; }
   const meshPending = pendingJobs > 0 || chunkDirty.some((x) => x);
   const moving = rotId !== null || angVel.lengthSq() > 0 || SPIN.dir !== null || SPIN.w !== 0 || KEYS.size > 0 || KEYROT.yaw !== 0 || KEYROT.pitch !== 0 || 1 - Math.abs(ballQ.dot(targetQ)) > 1e-9
     || Math.abs(zoomT - zoom) > 0 || particlesAlive() || held || meshPending || toolBusy();
@@ -1585,6 +1607,8 @@ window.__wood = {
   setEco, get eco() { return ECO; },
   pstat() { return { ...PSTAT }; },
   dbg() { return { keys: [...KEYS], keyrot: { ...KEYROT }, spin: { ...SPIN }, angVel: angVel.length(), rotId, qdiff: 1 - Math.abs(ballQ.dot(targetQ)), zoom: zoomT - zoom, particles: particlesAlive(), tool: toolBusy(), pointers: pointers.size, dirty: chunkDirty.some((x) => x), pending: pendingJobs, running: PWR.running, rendered: PWR.rendered }; },
+  latReset() { PERF.lat.length = 0; PERF.latShown.length = 0; PERF.shownAt.length = 0; PERF.near.length = 0; PERF.pend.length = 0; PERF.dispMs.length = 0; PERF.meshMs.length = 0; },
+  lat() { return { applied: PERF.lat.slice(), shown: PERF.latShown.slice(), shownAt: PERF.shownAt.slice(), near: PERF.near.slice(), mesh: PERF.meshMs.slice(), disp: PERF.dispMs.slice(), workers: WORKERS.length, gap: MESH_GAP, eco: ECO }; },
   resetPerf() { PERF.meshMs.length = 0; PERF.stampMs.length = 0; frameTimes.length = 0; },
 };
 </script>

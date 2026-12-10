@@ -5,7 +5,7 @@
    Normals: SDF gradient (central differences of the trilinear field). aAO: short SDF occlusion probe. */
 self.onmessage = (e) => {
   const m = e.data, r = mesh(m);
-  self.postMessage({ ci: m.ci, ver: m.ver, ms: r.ms, pos: r.pos, nor: r.nor, ao: r.ao, idx: r.idx }, [r.pos.buffer, r.nor.buffer, r.ao.buffer, r.idx.buffer]);
+  self.postMessage({ ci: m.ci, ver: m.ver, ms: r.ms, pos: r.pos, nor: r.nor, ao: r.ao, idx: r.idx, buf: m.data }, [r.pos.buffer, r.nor.buffer, r.ao.buffer, r.idx.buffer, m.data.buffer]);
 };
 function mesh({ data: F, S, PAD, CS, h, org, c0 }) {
   const t0 = performance.now();
