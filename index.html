@@ -42,8 +42,29 @@
   .spd { width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center; }
   .spd svg { width: 19px; height: 19px; fill: currentColor; stroke: none; }
   .sep { width: 6px; }
+  #sizeSlider { -webkit-appearance: none; appearance: none; width: 132px; height: 28px; margin: 0; background: transparent; cursor: pointer; touch-action: none; }
+  #sizeSlider::-webkit-slider-runnable-track { height: 6px; border-radius: 2px; background: var(--paper); border: 1px solid var(--paper-edge); box-shadow: inset 0 1px 2px rgba(80, 55, 25, .22); }
+  #sizeSlider::-moz-range-track { height: 6px; border-radius: 2px; background: var(--paper); border: 1px solid var(--paper-edge); }
+  #sizeSlider::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 18px; height: 24px; margin-top: -10px; border-radius: 3px; background: var(--paper); border: 1px solid var(--paper-edge); box-shadow: 0 2px 0 #a68d63, 0 3px 5px rgba(70, 90, 50, .18); }
+  #sizeSlider::-moz-range-thumb { width: 16px; height: 22px; border-radius: 3px; background: var(--paper); border: 1px solid var(--paper-edge); box-shadow: 0 2px 0 #a68d63; }
+  #sizeSlider:focus-visible { outline: 2px solid #7a5b36; outline-offset: 2px; }
+  #sizeVal { font-size: 11.5px; font-style: italic; color: var(--ink-soft); min-width: 30px; }
   .swatch { width: 24px; height: 22px; border-radius: 3px; }
   .swatch.active { transform: translateY(1px); border-color: #8c7248; box-shadow: inset 0 0 0 2px rgba(255, 250, 235, .92), 0 0 0 1.5px #7a5b36; }
+  .icon.round { border-radius: 50%; }
+  #flash { position: fixed; inset: 0; z-index: 20; background: #fffdf6; opacity: 0; pointer-events: none; }
+  #flash.on { animation: flashA .42s ease-out; }
+  @keyframes flashA { 0% { opacity: 0; } 12% { opacity: .92; } 100% { opacity: 0; } }
+  #photoWrap { position: fixed; inset: 0; z-index: 21; display: flex; align-items: center; justify-content: center; background: rgba(60, 50, 35, 0); transition: background .35s; pointer-events: none; }
+  #photoWrap.show { background: rgba(60, 50, 35, .28); pointer-events: auto; }
+  #photoCard { position: relative; background: #fbf8f0; padding: 12px 12px 0; box-shadow: 0 10px 28px rgba(50, 40, 25, .28), 0 2px 4px rgba(50, 40, 25, .18);
+    transform: translateY(40px) rotate(0deg) scale(.96); opacity: 0; transition: transform .55s cubic-bezier(.2,.8,.25,1), opacity .3s; }
+  #photoWrap.show #photoCard { transform: translateY(0) rotate(-2.2deg) scale(1); opacity: 1; }
+  #photoCard canvas { display: block; width: 100%; height: auto; background: #f3ecdc; filter: sepia(.55) brightness(1.18) contrast(.82); transition: filter 1.9s ease-out; }
+  #photoWrap.developed #photoCard canvas { filter: none; }
+  #photoBar { display: flex; align-items: center; justify-content: center; gap: 10px; height: 58px; }
+  #photoClose { position: absolute; top: -12px; right: -12px; width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+  #photoClose svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
   .icon svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 
   /* left-thumb pad (positioned by script) */
@@ -69,6 +90,14 @@
 <div id="hintPad" class="hint">turn the wood</div>
 <div id="hintCarve" class="hint">carve here</div>
 <div id="toast"></div>
+<div id="flash"></div>
+<div id="photoWrap" aria-hidden="true">
+  <div id="photoCard">
+    <button class="icon" id="photoClose" title="Close" aria-label="Close photo"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    <canvas id="photoCanvas"></canvas>
+    <div id="photoBar"><button class="tag" id="photoDownload">Download</button><button class="tag" id="photoShare">Share</button></div>
+  </div>
+</div>
 
 <div id="topLeft" class="ui">
   <div class="row" id="woods"></div>
@@ -85,12 +114,15 @@
     <button class="tag spd" data-spd="2" title="Fast" aria-label="Fast spin"><svg viewBox="0 0 14 14"><rect x="0.5" y="8" width="3.4" height="4" rx="1"/><rect x="5.3" y="5" width="3.4" height="7" rx="1"/><rect x="10.1" y="2" width="3.4" height="10" rx="1"/></svg></button>
   </div>
   <div class="row" id="bgRow"><span class="rowlabel">room</span></div>
+  <div class="row" id="sizeRow"><span class="rowlabel">size</span><input type="range" id="sizeSlider" min="50" max="200" step="5" value="100" aria-label="Tool size"><span id="sizeVal">1.0&times;</span></div>
 </div>
 <div id="topRight" class="ui">
   <button class="icon" id="btnUndo" title="Undo (Ctrl+Z)" aria-label="Undo"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
   <button class="icon" id="btnRedo" title="Redo (Ctrl+Y)" aria-label="Redo"><svg viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button>
   <button class="icon" id="btnReset" title="New block" aria-label="New block"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button>
   <button class="icon" id="btnSound" title="Sound" aria-label="Sound"><svg viewBox="0 0 24 24"><path d="M11 5 6 9H2v6h4l5 4z"/><path class="wave" d="M15.5 8.5a5 5 0 0 1 0 7"/><path class="wave" d="M18.5 5.5a9 9 0 0 1 0 13"/><path class="mute" d="m16 9 6 6m0-6-6 6" style="display:none"/></svg></button>
+  <button class="icon round" id="btnSnap" title="Snap a pic" aria-label="Snap a pic"><svg viewBox="0 0 24 24"><path d="M4 8.5h3l1.6-2.3h6.8L17 8.5h3a1 1 0 0 1 1 1V18a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9.5a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.4" r="3.3"/></svg></button>
+  <button class="icon" id="btnEco" title="Battery saver" aria-label="Battery saver" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M19 4c-8 0-13 4-13 10 0 2 1 4 2 5"/><path d="M19 4c0 8-4 12-9 12-1 0-2 0-2 0"/><path d="M4 21c2-5 6-8 10-10"/></svg></button>
 </div>
 
 <script type="module">
@@ -213,9 +245,10 @@ function synthPress(ctx, chain, noise, t, o = {}) {
 }
 
 const Sfx = {
-  ctx: null, chain: null, noise: null, muted: false, sample: null, lastCarve: 0, rotGain: null,
+  ctx: null, chain: null, noise: null, muted: false, sample: null, lastCarve: 0, rotGain: null, lastSound: 0,
   init() {
-    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
+    this.lastSound = performance.now();
+    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {}); return; }
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
     this.ctx = new AC(); this.chain = buildChain(this.ctx); this.noise = makeNoise(this.ctx);
     const src = this.ctx.createBufferSource(); src.buffer = this.noise; src.loop = true;   // very soft palm-on-wood friction while turning
@@ -231,12 +264,14 @@ const Sfx = {
   },
   carve(woodPitch = 1, vol = 1, dir = 0) {
     if (!this.ctx || this.muted) return;
+    this.lastSound = performance.now(); if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
     const now = this.ctx.currentTime; if (now - this.lastCarve < 0.13) return; this.lastCarve = now;
     if (this.sample) return this.playSample(woodPitch, vol, now);
     synthBrush(this.ctx, this.chain, this.noise, now + 0.005, { vol });
   },
   sand(vol = 1) {
     if (!this.ctx || this.muted) return;
+    this.lastSound = performance.now(); if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
     const now = this.ctx.currentTime; if (now - (this.lastSand || 0) < 0.16) return; this.lastSand = now;
     synthSand(this.ctx, this.chain, this.noise, now + 0.005, { vol });
   },
@@ -246,13 +281,13 @@ const Sfx = {
     const g = this.ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.5 * vol, t + 0.02); g.gain.setValueAtTime(0.5 * vol, t + slice / rate - 0.06); g.gain.linearRampToValueAtTime(0.0001, t + slice / rate);
     s.connect(g); g.connect(this.chain.input); g.connect(this.chain.send); s.start(t, off, slice);
   },
-  press() { if (!this.ctx || this.muted) return; synthPress(this.ctx, this.chain, this.noise, this.ctx.currentTime + 0.003); },
-  rotate(speed) { if (!this.rotGain || this.muted) return; this.rotGain.gain.setTargetAtTime(Math.min(0.03, speed * 0.008), this.ctx.currentTime, 0.1); },
+  press() { if (!this.ctx || this.muted) return; this.lastSound = performance.now(); if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {}); synthPress(this.ctx, this.chain, this.noise, this.ctx.currentTime + 0.003); },
+  rotate(speed) { if (!this.rotGain || this.muted) return; if (speed > 0.05) { this.lastSound = performance.now(); if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {}); } this.rotGain.gain.setTargetAtTime(Math.min(0.03, speed * 0.008), this.ctx.currentTime, 0.1); },
   setMuted(m) { this.muted = m; if (this.rotGain && m) this.rotGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.05); },
   // offline renders used by the test-suite / the preview
   async renderOffline(kind) {
     const sr = 44100, ctx = new OfflineAudioContext(1, sr, sr), chain = buildChain(ctx), noise = makeNoise(ctx);
-    if (kind === 'press') synthPress(ctx, chain, noise, 0.02, {}); else if (kind === 'sand') synthSand(ctx, chain, noise, 0.02, {}); else synthBrush(ctx, chain, noise, 0.02, {});
+    if (kind === 'press') synthPress(ctx, chain, noise, 0.02, {}); else if (kind === 'sand') synthSand(ctx, chain, noise, 0.02, {}); else if (kind === 'shutter') synthShutter(ctx, chain, noise, 0.02); else synthBrush(ctx, chain, noise, 0.02, {});
     const b = await ctx.startRendering(); return Array.from(b.getChannelData(0));
   },
   async renderPreview(seconds = 10) {
@@ -273,12 +308,21 @@ const Sfx = {
    RENDERER, SCENE, LIGHTS
    ============================================================================= */
 const canvas = document.getElementById('gl');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+/* ---- power: battery saver (lower carving grid, lower pixel ratio, 30/40 fps) ---- */
+const WEAK_DEVICE = (() => { const c = navigator.hardwareConcurrency || 8, m = navigator.deviceMemory || 8; return c <= 4 || m <= 3; })();
+let ECO = false;
+try { const sv = localStorage.getItem('whittle-eco'); ECO = sv === null ? WEAK_DEVICE : sv === '1'; } catch (e) { ECO = WEAK_DEVICE; }
+if (params.get('eco') === '1') ECO = true; if (params.get('eco') === '0') ECO = false;
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'default' });
+let adaptScale = 1;                                     // adaptive resolution: lowered while frames are slow, restored when they are fast
+function pixelCap() { const dpr = window.devicePixelRatio || 1; const cap = ECO ? (IS_TOUCH ? 1.0 : 1.25) : (IS_TOUCH ? 1.5 : 2); return Math.min(dpr, cap) * adaptScale; }
+renderer.setPixelRatio(pixelCap());
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+let shadowDirty = true;
+renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true;   // the shadow map is only re-rendered when the log turns, is carved or a tool moves
 renderer.setClearColor(0x000000, 0);
 const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
 
@@ -343,7 +387,7 @@ function radiusAt(th, y) {
   const n = 0.5 * Math.sin(2 * th + 0.7 + 0.9 * t) + 0.32 * Math.sin(3 * th + 2.1 - 1.3 * t) + 0.18 * Math.sin(5 * th + 4.0 + 2.0 * t);
   return LOG.R0 * (1 + LOG.TAPER * t + 0.03 * n) + 0.011 * Math.sin(3.4 * y + th + 0.5);
 }
-const VOXH = { hi: 0.0095, mid: 0.011, lo: 0.0135 }[params.get('vox') || (IS_TOUCH ? 'mid' : 'mid')] || 0.011;
+const VOXH = { hi: 0.0095, mid: 0.011, lo: 0.0135 }[params.get('vox') || (ECO ? 'lo' : 'mid')] || 0.011;
 const CS = 32, VPAD = 5;
 const V = (() => {
   const h = VOXH, ext = [1.405, 2.11, 1.405];
@@ -385,9 +429,11 @@ function localToGlobal(ci, li) { const [x0, y0, z0] = chunkCoords(ci); const lx 
 const logGroup = new THREE.Group(); scene.add(logGroup);
 const chunkMesh = new Array(V.NCH).fill(null), chunkVer = new Int32Array(V.NCH), chunkBusy = new Uint8Array(V.NCH), chunkDirty = new Uint8Array(V.NCH);
 const PERF = { meshMs: [], initMs: 0, firstMeshMs: 0, stampMs: [], tris: 0, jobs: 0 };
-const WORKERS = Array.from({ length: Math.min(4, Math.max(2, (navigator.hardwareConcurrency || 4) - 1)) }, () => { const w = new Worker('js/vox_mesher.js'); w.busy = 0; w.onmessage = onMeshed; w.onerror = (e) => console.error('mesher', e.message); return w; });
+const NWORKERS = (IS_TOUCH || ECO) ? 2 : Math.min(4, Math.max(2, (navigator.hardwareConcurrency || 4) - 1));
+const WORKERS = Array.from({ length: NWORKERS }, () => { const w = new Worker('js/vox_mesher.js'); w.busy = 0; w.onmessage = onMeshed; w.onerror = (e) => console.error('mesher', e.message); return w; });
 let pendingJobs = 0, firstMeshT0 = 0, firstMeshDone = false;
 function markDirtyBox(x0, y0, z0, x1, y1, z1) {   // cell range (inclusive) changed -> chunks whose padded block sees it
+  wake();
   const cx0 = Math.max(0, Math.floor((x0 - VPAD) / CS)), cx1 = Math.min(V.CX - 1, Math.floor((x1 + VPAD) / CS));
   const cy0 = Math.max(0, Math.floor((y0 - VPAD) / CS)), cy1 = Math.min(V.CY - 1, Math.floor((y1 + VPAD) / CS));
   const cz0 = Math.max(0, Math.floor((z0 - VPAD) / CS)), cz1 = Math.min(V.CZ - 1, Math.floor((z1 + VPAD) / CS));
@@ -410,16 +456,22 @@ function buildBlock(ci) {
       for (let lx = 0; lx < S; lx++) { const x = x0 - VPAD + lx; out[o + lx] = x < 0 || x >= NX ? B : F[base + x]; } } }
   return out;
 }
-function pumpMeshing() {
+let lastPump = -1e9; const MESH_GAP = IS_TOUCH ? 50 : 33;      // ms between mesh dispatches while a stroke is in progress (jobs are coalesced)
+function pumpMeshing(now = performance.now()) {
+  if (document.hidden) return;
+  // during a stroke, re-mesh at most every MESH_GAP ms so repeated stamps on the same chunks become one job
+  if (current && firstMeshDone && now - lastPump < MESH_GAP) return;
+  let sent = false;
   for (let ci = 0; ci < V.NCH; ci++) {
     if (!chunkDirty[ci] || chunkBusy[ci]) continue;
-    const w = WORKERS.reduce((a, b) => (b.busy < a.busy ? b : a)); if (w.busy >= 3) break;
+    const w = WORKERS.reduce((a, b) => (b.busy < a.busy ? b : a)); if (w.busy >= 2) break;
     chunkDirty[ci] = 0;
     if (!chunkHasSurface(ci)) { setChunkGeometry(ci, null); continue; }
     const data = buildBlock(ci); chunkBusy[ci] = 1; w.busy++; pendingJobs++; PERF.jobs++;
     w.postMessage({ ci, ver: ++chunkVer[ci], data, S: CS + 2 * VPAD, PAD: VPAD, CS, h: V.h, org: [V.x0, V.y0, V.z0], c0: chunkCoords(ci) }, [data.buffer]);
-    w.lastSent = performance.now();
+    w.lastSent = performance.now(); sent = true;
   }
+  if (sent) lastPump = now;
 }
 function onMeshed(e) {
   const m = e.data; this.busy--; pendingJobs--; chunkBusy[m.ci] = 0; PERF.meshMs.push(m.ms); if (PERF.meshMs.length > 400) PERF.meshMs.shift();
@@ -430,6 +482,7 @@ function onMeshed(e) {
     g.setIndex(new THREE.BufferAttribute(m.idx, 1)); g.computeBoundingSphere(); setChunkGeometry(m.ci, g);
   }
   if (!firstMeshDone && pendingJobs === 0 && !chunkDirty.some((x) => x)) { firstMeshDone = true; PERF.firstMeshMs = performance.now() - firstMeshT0; }
+  shadowDirty = true; wake();
 }
 function setChunkGeometry(ci, g) {
   let mesh = chunkMesh[ci];
@@ -499,14 +552,14 @@ function carveSegment(A, B, nA, nB, toolId, depthMul) {
   _cT.addScaledVector(_cN, -_cT.dot(_cN));
   if (_cT.lengthSq() < 1e-8) { _cT.copy(_lastDir).addScaledVector(_cN, -_lastDir.dot(_cN)); if (_cT.lengthSq() < 1e-8) _cT.set(1, 0, 0).addScaledVector(_cN, -_cN.x); }
   _cT.normalize(); _lastDir.copy(_cT); _cBi.crossVectors(_cN, _cT).normalize();
-  const D = T.depth * depthMul, reach = T.reach + D + h * 2, k = SMOOTHK;
+  const TS = tscale(), D = T.depth * depthMul * TS, reach = (T.reach + D + h * 2) * TS, k = SMOOTHK;
   const tanA = Math.tan(T.angle || 0.5), sinA = Math.sin(T.angle || 0.5);
   const lx = Math.max(0, Math.floor((Math.min(A.x, B.x) - reach - V.x0) / h)), hx = Math.min(NX - 1, Math.ceil((Math.max(A.x, B.x) + reach - V.x0) / h));
   const ly = Math.max(0, Math.floor((Math.min(A.y, B.y) - reach - V.y0) / h)), hy = Math.min(NY - 1, Math.ceil((Math.max(A.y, B.y) + reach - V.y0) / h));
   const lz = Math.max(0, Math.floor((Math.min(A.z, B.z) - reach - V.z0) / h)), hz = Math.min(NZ - 1, Math.ceil((Math.max(A.z, B.z) + reach - V.z0) / h));
   if (lx > hx || ly > hy || lz > hz) return 0;
   const Ax = A.x, Ay = A.y, Az = A.z, tx = _cT.x, ty = _cT.y, tz = _cT.z, nx = _cN.x, ny = _cN.y, nz = _cN.z, bx = _cBi.x, by = _cBi.y, bz = _cBi.z;
-  const kind = T.kind, r = T.r, W = T.w || 0, rr = T.rr || 0.004, hmax = T.hmax;
+  const kind = T.kind, r = T.r * TS, W = (T.w || 0) * TS, rr = (T.rr || 0.004) * TS, hmax = T.hmax * TS;
   let changed = 0;
   for (let z = lz; z <= hz; z++) { const pz = V.z0 + z * h;
     for (let y = ly; y <= hy; y++) { const py = V.y0 + y * h, rowBase = cellIndex(0, y, z);
@@ -692,6 +745,7 @@ ballQ.setFromEuler(new THREE.Euler(0.62, 0.25, -0.5, 'XYZ')); targetQ.copy(ballQ
    ============================================================================= */
 let currentWood = 'maple';
 async function setWood(id) {
+  wake();
   const w = WOODS[id]; currentWood = id;
   document.querySelectorAll('#woods .tag').forEach((b) => b.classList.toggle('active', b.dataset.wood === id));
   const [ven, bark] = await Promise.all([loadSet(w.asset), loadSet(w.bark)]); if (currentWood !== id) return;
@@ -737,61 +791,111 @@ loadTex('textures/' + TEX_Q + '/oak_veneer_01_diff.jpg', true).then((t) => { t.r
   for (const b of Object.values(toolBlades)) { b.visible = false; toolGroup.add(b); }
 }
 toolGroup.scale.setScalar(0.95);
+/* ---- tool size: each tool remembers its own size (0.5x .. 2x) ---- */
+const toolSize = { knife: 1, gouge: 1, chisel: 1, sand: 1 };
+try { const sv = JSON.parse(localStorage.getItem('whittle-size') || '{}'); for (const k of Object.keys(toolSize)) if (sv[k] >= 0.5 && sv[k] <= 2) toolSize[k] = sv[k]; } catch (e) { /* ignore */ }
+const tscale = () => toolSize[toolKey] || 1;
 let toolKey = 'gouge'; function setTool(k) { toolKey = k; for (const [n, b] of Object.entries(toolBlades)) b.visible = n === TOOLS[k].blade; toolParts.handle.visible = toolParts.fer.visible = TOOLS[k].kind !== 'sand'; document.querySelectorAll('#tools .tag').forEach((b) => b.classList.toggle('active', b.dataset.tool === k)); }
 
 /* =============================================================================
    SHAVINGS + DUST
    ============================================================================= */
-const CHIPS = 150;
-const chipGeo = new THREE.PlaneGeometry(0.056, 0.017, 7, 1);
+const CHIPS = 72, CHIP_LIVE = 44, DUST = 64, DUST_LIVE = 40;      // pooled; hard caps on live particles (halved in battery saver)
+const chipGeo = new THREE.PlaneGeometry(0.056, 0.017, 3, 1);
 { const p = chipGeo.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i); p.setZ(i, 14 * x * x); } chipGeo.computeVertexNormals(); }
-const chipMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8, side: THREE.DoubleSide });
+const chipMat = new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide });
 const chipColor = new THREE.Color(WOODS.maple.chip);
-const chips = new THREE.InstancedMesh(chipGeo, chipMat, CHIPS); chips.castShadow = false; chips.frustumCulled = false; scene.add(chips);
+const chips = new THREE.InstancedMesh(chipGeo, chipMat, CHIPS); chips.castShadow = chips.receiveShadow = false; chips.frustumCulled = false; scene.add(chips);
 chips.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(CHIPS * 3), 3);
-const chipState = Array.from({ length: CHIPS }, () => ({ p: new THREE.Vector3(), v: new THREE.Vector3(), q: new THREE.Quaternion(), w: new THREE.Vector3(), life: 0, max: 1, s: 0 }));
-let chipNext = 0; const _o = new THREE.Object3D(), _c = new THREE.Color(), _q2 = new THREE.Quaternion(), _v = new THREE.Vector3();
-for (let i = 0; i < CHIPS; i++) { _o.scale.setScalar(0); _o.updateMatrix(); chips.setMatrixAt(i, _o.matrix); }
-const DUST = 110;
+// struct-of-arrays pool: no per-frame allocations
+const cP = new Float32Array(CHIPS * 3), cV = new Float32Array(CHIPS * 3), cW = new Float32Array(CHIPS * 3), cQ = new Float32Array(CHIPS * 4);
+const cLife = new Float32Array(CHIPS).fill(1), cMax = new Float32Array(CHIPS).fill(1), cS = new Float32Array(CHIPS);
+let chipNext = 0, liveChips = 0;
+const _o = new THREE.Object3D(), _c = new THREE.Color(), _q2 = new THREE.Quaternion(), _v = new THREE.Vector3(), _e2 = new THREE.Euler();
+for (let i = 0; i < CHIPS; i++) { _o.scale.setScalar(0); _o.updateMatrix(); chips.setMatrixAt(i, _o.matrix); cQ[i * 4 + 3] = 1; }
 const dustGeo = new THREE.BufferGeometry();
-dustGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(DUST * 3), 3));
-dustGeo.setAttribute('alpha', new THREE.BufferAttribute(new Float32Array(DUST), 1));
+const dPos = new Float32Array(DUST * 3), dAlpha = new Float32Array(DUST);
+for (let i = 0; i < DUST; i++) dPos[i * 3 + 1] = -50;
+dustGeo.setAttribute('position', new THREE.BufferAttribute(dPos, 3));
+dustGeo.setAttribute('alpha', new THREE.BufferAttribute(dAlpha, 1));
+const dP = new Float32Array(DUST * 3), dV = new Float32Array(DUST * 3), dLife = new Float32Array(DUST).fill(1), dMax = new Float32Array(DUST).fill(1);
+let dustNext = 0, liveDust = 0;
 const dustMat = new THREE.ShaderMaterial({
   transparent: true, depthWrite: false, uniforms: { uCol: { value: new THREE.Color(0xf3e4c4) }, uScale: { value: 400 } },
   vertexShader: `attribute float alpha; varying float vA; uniform float uScale; void main(){ vA = alpha; vec4 mv = modelViewMatrix * vec4(position,1.0); gl_PointSize = 0.045 * uScale / -mv.z; gl_Position = projectionMatrix * mv; }`,
   fragmentShader: `uniform vec3 uCol; varying float vA; void main(){ float d = length(gl_PointCoord - 0.5) * 2.0; float a = smoothstep(1.0, 0.1, d) * vA * 0.5; if (a < 0.003) discard; gl_FragColor = vec4(uCol, a); }`,
 });
 const dust = new THREE.Points(dustGeo, dustMat); dust.frustumCulled = false; scene.add(dust);
-const dustState = Array.from({ length: DUST }, () => ({ p: new THREE.Vector3(), v: new THREE.Vector3(), life: 0, max: 1 })); let dustNext = 0;
-for (let i = 0; i < DUST; i++) dustGeo.attributes.position.setXYZ(i, 0, -50, 0);
+function liveCap(n) { return ECO ? Math.ceil(n / 2) : n; }
+function spawnChip(px, py, pz, vx, vy, vz) {
+  let i = chipNext; chipNext = (chipNext + 1) % CHIPS;
+  const k = i * 3, q = i * 4;
+  if (cLife[i] >= cMax[i]) liveChips++;
+  cP[k] = px; cP[k + 1] = py; cP[k + 2] = pz; cV[k] = vx; cV[k + 1] = vy; cV[k + 2] = vz;
+  cW[k] = rnd(-6, 6); cW[k + 1] = rnd(-6, 6); cW[k + 2] = rnd(-6, 6);
+  _q2.setFromEuler(_e2.set(rnd(0, 6.28), rnd(0, 6.28), rnd(0, 6.28))); cQ[q] = _q2.x; cQ[q + 1] = _q2.y; cQ[q + 2] = _q2.z; cQ[q + 3] = _q2.w;
+  cLife[i] = 0; cMax[i] = rnd(0.6, 1.0); cS[i] = rnd(0.55, 1.15);
+  _c.copy(chipColor).multiplyScalar(rnd(0.85, 1.1)); chips.setColorAt(i, _c); chips.instanceColor.needsUpdate = true;
+}
+function spawnDustOne(px, py, pz, vx, vy, vz, life) {
+  const i = dustNext; dustNext = (dustNext + 1) % DUST; const k = i * 3;
+  if (dLife[i] >= dMax[i]) liveDust++;
+  dP[k] = px; dP[k + 1] = py; dP[k + 2] = pz; dV[k] = vx; dV[k + 1] = vy; dV[k + 2] = vz; dLife[i] = 0; dMax[i] = life;
+}
 function spawnShavings(pos, n, tan, nrm) {
-  for (let k = 0; k < 2; k++) {
-    const c = chipState[chipNext]; chipNext = (chipNext + 1) % CHIPS;
-    c.p.copy(pos).addScaledVector(nrm, 0.02); c.v.copy(nrm).multiplyScalar(rnd(0.35, 0.8)).addScaledVector(tan, rnd(0.1, 0.5)).add(_v.set(rnd(-0.25, 0.25), rnd(0.1, 0.4), rnd(-0.25, 0.25)));
-    c.q.setFromEuler(new THREE.Euler(rnd(0, 6.28), rnd(0, 6.28), rnd(0, 6.28))); c.w.set(rnd(-6, 6), rnd(-6, 6), rnd(-6, 6)); c.life = 0; c.max = rnd(0.9, 1.5); c.s = rnd(0.55, 1.15);
-    const idx = (chipNext + CHIPS - 1) % CHIPS; _c.copy(chipColor).multiplyScalar(rnd(0.85, 1.1)); chips.setColorAt(idx, _c); chips.instanceColor.needsUpdate = true;
-  }
-  for (let k = 0; k < 4; k++) { const d = dustState[dustNext]; dustNext = (dustNext + 1) % DUST; d.p.copy(pos).addScaledVector(nrm, 0.01); d.v.copy(nrm).multiplyScalar(rnd(0.05, 0.25)).add(_v.set(rnd(-0.08, 0.08), rnd(0.02, 0.12), rnd(-0.08, 0.08))); d.life = 0; d.max = rnd(0.9, 1.8); }
+  const nc = ECO ? 1 : 2, nd = ECO ? 2 : 4;
+  for (let k = 0; k < nc; k++) spawnChip(pos.x + nrm.x * 0.02, pos.y + nrm.y * 0.02, pos.z + nrm.z * 0.02,
+    nrm.x * rnd(0.35, 0.8) + tan.x * rnd(0.1, 0.5) + rnd(-0.25, 0.25), nrm.y * rnd(0.35, 0.8) + tan.y * rnd(0.1, 0.5) + rnd(0.1, 0.4), nrm.z * rnd(0.35, 0.8) + tan.z * rnd(0.1, 0.5) + rnd(-0.25, 0.25));
+  for (let k = 0; k < nd; k++) spawnDustOne(pos.x + nrm.x * 0.01, pos.y + nrm.y * 0.01, pos.z + nrm.z * 0.01,
+    nrm.x * rnd(0.05, 0.25) + rnd(-0.08, 0.08), nrm.y * rnd(0.05, 0.25) + rnd(0.02, 0.12), nrm.z * rnd(0.05, 0.25) + rnd(-0.08, 0.08), rnd(0.7, 1.2));
+  trimLive();
 }
+function spawnDust(pos, nrm) {
+  const nd = ECO ? 2 : 3;
+  for (let k = 0; k < nd; k++) spawnDustOne(pos.x + nrm.x * 0.01, pos.y + nrm.y * 0.01, pos.z + nrm.z * 0.01,
+    nrm.x * rnd(0.03, 0.16) + rnd(-0.06, 0.06), nrm.y * rnd(0.03, 0.16) + rnd(0.02, 0.1), nrm.z * rnd(0.03, 0.16) + rnd(-0.06, 0.06), rnd(0.7, 1.2));
+  trimLive();
+}
+function trimLive() {   // hard cap: retire the oldest particles first
+  const cc = liveCap(CHIP_LIVE), dc = liveCap(DUST_LIVE);
+  while (liveChips > cc) { let best = -1, bf = -1; for (let i = 0; i < CHIPS; i++) { const f = cLife[i] / cMax[i]; if (cLife[i] < cMax[i] && f > bf) { bf = f; best = i; } } if (best < 0) break; retireChip(best); }
+  while (liveDust > dc) { let best = -1, bf = -1; for (let i = 0; i < DUST; i++) { const f = dLife[i] / dMax[i]; if (dLife[i] < dMax[i] && f > bf) { bf = f; best = i; } } if (best < 0) break; dLife[best] = dMax[best]; dAlpha[best] = 0; liveDust--; dustGeo.attributes.alpha.needsUpdate = true; }
+}
+function retireChip(i) {
+  cLife[i] = cMax[i]; liveChips--; _o.scale.setScalar(0); _o.updateMatrix(); chips.setMatrixAt(i, _o.matrix); chips.instanceMatrix.needsUpdate = true;
+}
+const PSTAT = { ms: 0, calls: 0 };
 function updateParticles(dt) {
-  for (let i = 0; i < CHIPS; i++) {
-    const c = chipState[i];
-    if (c.life >= c.max) { continue; }
-    c.life += dt; c.v.y -= 2.6 * dt; c.v.multiplyScalar(1 - 0.6 * dt); c.p.addScaledVector(c.v, dt);
-    _q2.setFromEuler(new THREE.Euler(c.w.x * dt, c.w.y * dt, c.w.z * dt)); c.q.premultiply(_q2);
-    const f = c.life / c.max, sc = c.s * Math.min(1, c.life * 12) * (1 - Math.pow(Math.max(0, (f - 0.6) / 0.4), 2));
-    _o.position.copy(c.p); _o.quaternion.copy(c.q); _o.scale.setScalar(Math.max(sc, 0.0001)); _o.updateMatrix(); chips.setMatrixAt(i, _o.matrix);
-    if (c.life >= c.max) { _o.scale.setScalar(0); _o.updateMatrix(); chips.setMatrixAt(i, _o.matrix); }
+  const _pt0 = performance.now();
+  if (liveChips > 0) {
+    for (let i = 0; i < CHIPS; i++) {
+      if (cLife[i] >= cMax[i]) continue;
+      cLife[i] += dt; const k = i * 3, q = i * 4;
+      cV[k + 1] -= 2.6 * dt; const dr = 1 - 0.6 * dt; cV[k] *= dr; cV[k + 1] *= dr; cV[k + 2] *= dr;
+      cP[k] += cV[k] * dt; cP[k + 1] += cV[k + 1] * dt; cP[k + 2] += cV[k + 2] * dt;
+      _q2.setFromEuler(_e2.set(cW[k] * dt, cW[k + 1] * dt, cW[k + 2] * dt));
+      _o.quaternion.set(cQ[q], cQ[q + 1], cQ[q + 2], cQ[q + 3]).premultiply(_q2);
+      cQ[q] = _o.quaternion.x; cQ[q + 1] = _o.quaternion.y; cQ[q + 2] = _o.quaternion.z; cQ[q + 3] = _o.quaternion.w;
+      if (cLife[i] >= cMax[i]) { liveChips--; _o.scale.setScalar(0); _o.updateMatrix(); chips.setMatrixAt(i, _o.matrix); continue; }
+      const f = cLife[i] / cMax[i], sc = cS[i] * Math.min(1, cLife[i] * 12) * (1 - Math.pow(Math.max(0, (f - 0.6) / 0.4), 2));
+      _o.position.set(cP[k], cP[k + 1], cP[k + 2]); _o.scale.setScalar(Math.max(sc, 0.0001)); _o.updateMatrix(); chips.setMatrixAt(i, _o.matrix);
+    }
+    chips.instanceMatrix.needsUpdate = true;
   }
-  chips.instanceMatrix.needsUpdate = true;
-  const pa = dustGeo.attributes.position, aa = dustGeo.attributes.alpha;
-  for (let i = 0; i < DUST; i++) {
-    const d = dustState[i]; if (d.life >= d.max) { aa.setX(i, 0); continue; }
-    d.life += dt; d.v.y -= 0.12 * dt; d.v.multiplyScalar(1 - 1.2 * dt); d.p.addScaledVector(d.v, dt);
-    pa.setXYZ(i, d.p.x, d.p.y, d.p.z); const f = d.life / d.max; aa.setX(i, Math.min(1, d.life * 8) * (1 - f));
+  if (liveDust > 0) {
+    for (let i = 0; i < DUST; i++) {
+      if (dLife[i] >= dMax[i]) continue;
+      dLife[i] += dt; const k = i * 3;
+      dV[k + 1] -= 0.12 * dt; const dr = 1 - 1.2 * dt; dV[k] *= dr; dV[k + 1] *= dr; dV[k + 2] *= dr;
+      dP[k] += dV[k] * dt; dP[k + 1] += dV[k + 1] * dt; dP[k + 2] += dV[k + 2] * dt;
+      if (dLife[i] >= dMax[i]) { liveDust--; dAlpha[i] = 0; continue; }
+      dPos[k] = dP[k]; dPos[k + 1] = dP[k + 1]; dPos[k + 2] = dP[k + 2]; const f = dLife[i] / dMax[i]; dAlpha[i] = Math.min(1, dLife[i] * 8) * (1 - f);
+    }
+    dustGeo.attributes.position.needsUpdate = true; dustGeo.attributes.alpha.needsUpdate = true;
   }
-  pa.needsUpdate = true; aa.needsUpdate = true;
+  PSTAT.ms += performance.now() - _pt0; PSTAT.calls++;
 }
+function particlesAlive() { return liveChips > 0 || liveDust > 0; }
 
 /* =============================================================================
    STROKES / HISTORY — each stroke stores sparse per-chunk diffs (changed cell
@@ -807,8 +911,8 @@ function applyDiff(st, useNew) {
     const [x0, y0, z0] = chunkCoords(c.ci); markDirtyBox(x0, y0, z0, x0 + CS - 1, y0 + CS - 1, z0 + CS - 1);
   }
 }
-function undo() { if (current) endStroke(); if (!strokes.length) return; const s = strokes.pop(); applyDiff(s, false); redoStack.push(s); refreshHistoryUI(); toast('undone'); }
-function redo() { if (!redoStack.length) return; const s = redoStack.pop(); applyDiff(s, true); strokes.push(s); refreshHistoryUI(); toast('restored'); }
+function undo() { wake(); if (current) endStroke(); if (!strokes.length) return; const s = strokes.pop(); applyDiff(s, false); redoStack.push(s); refreshHistoryUI(); toast('undone'); }
+function redo() { wake(); if (!redoStack.length) return; const s = redoStack.pop(); applyDiff(s, true); strokes.push(s); refreshHistoryUI(); toast('restored'); }
 function resetBlock() { current = null; strokeSnap = null; strokeChanged.clear(); strokes = []; redoStack = []; initField(); remeshAll(); refreshHistoryUI(); toast('fresh block'); }
 function beginStroke() { current = { tool: toolKey, stamps: 0, path: [] }; strokeSnap = new Map(); strokeChanged.clear(); redoStack = []; refreshHistoryUI(); }
 function endStroke() {
@@ -839,6 +943,7 @@ let W = 1, H = 1, baseDist = 4.6, zoom = 1, zoomT = 1, camDist = 4.6;
 const ELEV = 0.13;
 function layout() {
   W = window.innerWidth; H = window.innerHeight;
+  renderer.setPixelRatio(pixelCap());
   renderer.setSize(W, H, false); camera.aspect = W / H; camera.updateProjectionMatrix();
   const a = Math.min(camera.aspect, 1.0), t = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
   baseDist = 1.9 / 0.80 / (2 * t * a) + 0.4; dustMat.uniforms.uScale.value = H / (2 * t) * renderer.getPixelRatio();
@@ -950,16 +1055,18 @@ window.addEventListener('keydown', (e) => {
   else if ((e.ctrlKey || e.metaKey) && k === 'y') { e.preventDefault(); redo(); }
 });
 
+const smoothstepf = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const barkWear = 0.16, barkLeft = true;
 /* ---- sanding: relax the field toward its neighbourhood average inside a soft round brush ---- */
 function sandSegment(A, B, mul) {
-  const t0 = performance.now(), T = TOOLS.sand, { h, NX, NY, NZ, F, B: BAND } = V, R = T.r, k = T.k, kx = k, ky = k * NX, kz = k * NX * NY;
+  const t0 = performance.now(), T = TOOLS.sand, { h, NX, NY, NZ, F, B: BAND } = V, R = T.r * tscale(), k = T.k, kx = k, ky = k * NX, kz = k * NX * NY;
   const reach = R + h;
   const lx = Math.max(k, Math.floor((Math.min(A.x, B.x) - reach - V.x0) / h)), hx = Math.min(NX - 1 - k, Math.ceil((Math.max(A.x, B.x) + reach - V.x0) / h));
   const ly = Math.max(k, Math.floor((Math.min(A.y, B.y) - reach - V.y0) / h)), hy = Math.min(NY - 1 - k, Math.ceil((Math.max(A.y, B.y) + reach - V.y0) / h));
   const lz = Math.max(k, Math.floor((Math.min(A.z, B.z) - reach - V.z0) / h)), hz = Math.min(NZ - 1 - k, Math.ceil((Math.max(A.z, B.z) + reach - V.z0) / h));
   if (lx > hx || ly > hy || lz > hz) return 0;
   const abx = B.x - A.x, aby = B.y - A.y, abz = B.z - A.z, ab2 = abx * abx + aby * aby + abz * abz || 1e-9, str = T.strength * Math.min(mul, 1.6);
-  const idx = [], val = [], R2 = R * R;
+  const idx = [], val = [], R2 = R * R, barkTh = WOODS[currentWood].barkT || 0.016;
   for (let z = lz; z <= hz; z++) { const pz = V.z0 + z * h;
     for (let y = ly; y <= hy; y++) { const py = V.y0 + y * h, rb = cellIndex(0, y, z);
       for (let x = lx; x <= hx; x++) {
@@ -971,7 +1078,19 @@ function sandSegment(A, B, mul) {
         const q = 1 - d2 / R2, wf = ao < 2 * h ? 1 : 1 - (ao - 2 * h) / (1.6 * h);
         const avg = (F[i + kx] + F[i - kx] + F[i + ky] + F[i - ky] + F[i + kz] + F[i - kz]) / 6;
         let delta = avg - old; if (delta < 0) delta *= 0.4;      // wear high spots down; only gently fill hollows
-        const nv0 = old + q * q * wf * str * delta; if (Math.abs(nv0 - old) < 3e-5) continue;
+        let nv0 = old + q * q * wf * str * delta;
+        // bark: sanding wears the bark shell away (pushes the surface inward) until the wood underneath shows
+        if (barkLeft && old < 1.5 * h && Math.abs(py) < LOG.HL - 0.01) {
+          const rr = Math.hypot(px, pz);
+          if (rr > 0.2) {
+            const depthIn = radiusAt(Math.atan2(pz, px), py) - rr;          // distance inside the original bark surface
+            const bw = barkTh * 1.35;
+            if (depthIn < bw) {
+              const shell = 1 - smoothstepf(bw * 0.55, bw, depthIn);         // 1 on the bark, 0 once sanded through
+              nv0 += q * q * wf * shell * barkWear * Math.min(mul, 1.6) * Math.min(h, 0.012);
+            }
+          }
+        } if (Math.abs(nv0 - old) < 3e-5) continue;
         idx.push(i); val.push(nv0 > BAND ? BAND : nv0 < -BAND ? -BAND : nv0);
       } } }
   const n = idx.length;
@@ -983,9 +1102,6 @@ function sandSegment(A, B, mul) {
   if (n) markDirtyBox(lx, ly, lz, hx, hy, hz);
   PERF.stampMs.push(performance.now() - t0); if (PERF.stampMs.length > 400) PERF.stampMs.shift();
   return n;
-}
-function spawnDust(pos, nrm) {
-  for (let k = 0; k < 3; k++) { const d = dustState[dustNext]; dustNext = (dustNext + 1) % DUST; d.p.copy(pos).addScaledVector(nrm, 0.01); d.v.copy(nrm).multiplyScalar(rnd(0.03, 0.16)).add(_v.set(rnd(-0.06, 0.06), rnd(0.02, 0.1), rnd(-0.06, 0.06))); d.life = 0; d.max = rnd(1.0, 1.8); }
 }
 
 /* carve stroke -> swept tool segments in the SDF */
@@ -1004,7 +1120,7 @@ function stampSeg(p, A, B, spd, depthMul) {
   current.stamps++; current.len = (current.len || 0) + A.obj.distanceTo(B.obj); current.path.push({ p: B.obj.clone(), L: current.len }); if (current.path.length > 1500) current.path.shift();
   _t.copy(B.nw).sub(lastFxN); if (_t.lengthSq() < 1e-8) _t.set(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)); _t.setLength(1); lastFxN.copy(B.nw);
   if (sanding) { spawnDust(B.pw, B.nw); toolPush = 0.35; Sfx.sand(THREE.MathUtils.clamp(0.7 + spd * 0.4, 0.6, 1.0)); return; }
-  if (changed) { spawnShavings(B.pw, 0, _t.clone().multiplyScalar(0.6), B.nw); toolPush = 1; Sfx.carve(WOODS[currentWood].pitch, THREE.MathUtils.clamp(0.7 + spd * 0.5, 0.6, 1.1), strokeDir); }
+  if (changed) { spawnShavings(B.pw, 0, _t.multiplyScalar(0.6), B.nw); toolPush = 1; Sfx.carve(WOODS[currentWood].pitch, THREE.MathUtils.clamp(0.7 + spd * 0.5, 0.6, 1.1), strokeDir); }
 }
 function carveAt(p, x, y, first) {
   if (!current) return;
@@ -1040,7 +1156,7 @@ function updateTool(dt) {
   if (!carving && hover.on) { want = true; x = hover.x; y = hover.y; }
   if (!carving && !hover.on) want = false;
   const hh = want ? hitLog(x, y) : null, hit = !!hh; if (hh) _hp.copy(hh.pw);
-  const visT = hit ? 1 : 0; const was = toolVis; toolVis += (visT - toolVis) * (1 - Math.exp(-14 * dt));
+  const visT = hit ? 1 : 0; toolVisTarget = visT; const was = toolVis; toolVis += (visT - toolVis) * (1 - Math.exp(-14 * dt));
   if (hit) {
     toolN.copy(hh.nw);
     camera.matrixWorld.extractBasis(_camR, _camU, _az); // _az = camera back
@@ -1055,8 +1171,12 @@ function updateTool(dt) {
     if (!toolInit || was < 0.05) { toolPos.copy(_hp); toolQ.copy(_tq); toolInit = true; } else { toolPos.lerp(_hp, k); toolQ.slerp(_tq, 1 - Math.exp(-14 * dt)); }
   }
   toolPush *= Math.exp(-13 * dt);
-  toolGroup.visible = toolVis > 0.03; toolGroup.position.copy(toolPos); toolGroup.quaternion.copy(toolQ);
-  toolGroup.scale.setScalar(0.95 * (0.85 + 0.15 * toolVis));
+  toolPosMoving = hit && (toolPos.distanceToSquared(_hp) > 1e-8 || 1 - Math.abs(toolQ.dot(_tq)) > 1e-7);
+  const vis = toolVis > 0.03;
+  if (toolPos.distanceToSquared(_toolPrevP) > 1e-9 || 1 - Math.abs(toolQ.dot(_toolPrevQ)) > 1e-8 || vis !== toolGroup.visible || Math.abs(toolVis - _toolPrevVis) > 0.004) shadowDirty = true;
+  _toolPrevP.copy(toolPos); _toolPrevQ.copy(toolQ); _toolPrevVis = toolVis;
+  toolGroup.visible = vis; toolGroup.position.copy(toolPos); toolGroup.quaternion.copy(toolQ);
+  toolGroup.scale.setScalar(0.95 * (0.85 + 0.15 * toolVis) * tscale());
 }
 
 /* =============================================================================
@@ -1074,11 +1194,12 @@ for (const [id, t] of Object.entries(TOOLS)) {
   const b = document.createElement('button'); b.className = 'tag'; b.dataset.tool = id; b.textContent = t.name; b.onclick = () => setTool(id); toolsEl.appendChild(b);
 }
 /* ---- turntable auto-spin: left/right turn the log about its own long axis, up/down tumble it about the horizontal screen axis ---- */
-const SPIN_SPEEDS = [0.2, 0.42, 0.75];                    // rad/s: slow, medium, fast (all calm)
+const SPIN_SPEEDS = [0.2, 0.8, 1.5];                    // rad/s: slow, medium, fast (all calm)
 const SPIN = { dir: null, speed: 1, w: 0, kind: 'long', sign: 1 };
 const spinBtns = { left: document.getElementById('btnSpinL'), right: document.getElementById('btnSpinR'), up: document.getElementById('btnSpinU'), down: document.getElementById('btnSpinD') };
 const _sa = new THREE.Vector3(), _sq = new THREE.Quaternion(), _wx = new THREE.Vector3(1, 0, 0), _oy = new THREE.Vector3(0, 1, 0);
 function setSpin(dir) {
+  wake();
   if (SPIN.dir === dir) dir = null;
   SPIN.dir = dir;
   if (dir === 'left' || dir === 'right') { SPIN.kind = 'long'; _sa.copy(_oy).applyQuaternion(ballQ); SPIN.sign = Math.abs(_sa.y) > 0.2 ? (_sa.y >= 0 ? 1 : -1) : (_sa.x >= 0 ? 1 : -1); }
@@ -1092,13 +1213,14 @@ setSpinSpeed(1);
 function updateSpin(dt) {
   const dirSign = { right: 1, left: -1, down: 1, up: -1 }[SPIN.dir] || 0, target = dirSign * SPIN_SPEEDS[SPIN.speed];
   SPIN.w += (target - SPIN.w) * (1 - Math.exp(-2.4 * dt));                   // ease in and out
-  if (Math.abs(SPIN.w) < 1e-3 && !SPIN.dir) { SPIN.w = 0; return; }
+  if (Math.abs(SPIN.w) < 0.004 && !SPIN.dir) { SPIN.w = 0; return; }
   if (SPIN.kind === 'long') _sa.copy(_oy).applyQuaternion(targetQ).multiplyScalar(SPIN.sign); else _sa.copy(_wx);
   targetQ.premultiply(_sq.setFromAxisAngle(_sa.normalize(), SPIN.w * dt));
 }
 /* ---- room colours: five small swatches ---- */
 let currentBg = 0;
 function setBg(i) {
+  wake();
   currentBg = i; const b = BACKGROUNDS[i], st = document.documentElement.style;
   st.setProperty('--bg0', b.c[0]); st.setProperty('--bg1', b.c[1]); st.setProperty('--bg2', b.c[2]);
   const c1 = new THREE.Color(b.c[1]); st.setProperty('--bgload', `rgba(${Math.round(c1.r * 255)}, ${Math.round(c1.g * 255)}, ${Math.round(c1.b * 255)}, .85)`);
@@ -1118,36 +1240,237 @@ btnSound.onclick = () => {
   btnSound.querySelector('.mute').style.display = Sfx.muted ? '' : 'none'; if (!Sfx.muted) Sfx.press();
 };
 // every button gets the same soft wooden press
-document.querySelectorAll('button').forEach((b) => b.addEventListener('pointerdown', () => { Sfx.init(); if (b.id !== 'btnSound' || Sfx.muted === false) Sfx.press(); }));
+document.querySelectorAll('button').forEach((b) => b.addEventListener('pointerdown', () => { Sfx.init(); if (b.id !== 'btnSnap' && (b.id !== 'btnSound' || Sfx.muted === false)) Sfx.press(); }));
 document.querySelectorAll('button').forEach((b) => b.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { b.classList.add('pressed'); Sfx.init(); Sfx.press(); } }));
 document.querySelectorAll('button').forEach((b) => b.addEventListener('keyup', () => b.classList.remove('pressed')));
 
 /* =============================================================================
-   LOOP
+   LOOP — render on demand. Nothing runs while the scene is still: the rAF loop
+   stops and is woken by input, spin, remesh results or animations.
+   While active, frames are paced to whole multiples of the display's refresh
+   interval: normal mode is capped at 90 fps, battery saver at 40 fps on ~120 Hz
+   displays and 30 fps on 60 Hz displays.
    ============================================================================= */
 let last = performance.now(), frames = 0; const frameTimes = [];
 const _qs = new THREE.Quaternion(), _iq = new THREE.Quaternion();
-function frame(now) {
-  const dt = Math.min(0.05, (now - last) / 1000); last = now; frames++;
+var PWR = null;
+const PWR_INIT = { running: false, raf: 0, lastTick: 0, acc: 0, vsync: 1000 / 60, phase: 0, samples: [], skip: 1, rendered: 0, ticks: 0, shadowUpdates: 0, lastAudio: 0, hidden: false };
+PWR = PWR_INIT;
+function wake() {
+  if (!PWR) return;
+  if (PWR.running || document.hidden) return;
+  PWR.running = true; PWR.lastTick = 0; PWR.phase = PWR.skip - 1;   // the first frame after waking renders immediately
+  PWR.raf = requestAnimationFrame(tick);
+}
+function measureVsync(now) {
+  if (PWR.lastTick) {
+    const d = now - PWR.lastTick;
+    if (d > 2 && d < 40) { PWR.samples.push(d); if (PWR.samples.length > 30) PWR.samples.shift(); }
+  }
+  PWR.lastTick = now;
+  if (PWR.samples.length >= 6) { const a = PWR.samples.slice().sort((x, y) => x - y); PWR.vsync = a[a.length >> 1]; }
+}
+function frameSkip() {                       // render one frame every N refresh intervals
+  const hz = 1000 / PWR.vsync, eps = 0.04;
+  if (ECO) { const target = hz >= 100 ? 40 : 30; return Math.max(1, Math.round(hz / target)); }
+  return Math.max(1, Math.ceil(hz / 90 - eps));
+}
+function tick(now) {
+  PWR.raf = 0; PWR.ticks++;
+  if (document.hidden) { PWR.running = false; return; }
+  measureVsync(now);
+  PWR.skip = frameSkip();
+  PWR.phase = (PWR.phase + 1) % PWR.skip;
+  if (PWR.phase !== 0) { PWR.raf = requestAnimationFrame(tick); return; }   // pace: render on every Nth refresh only
+  const keep = step(now);
+  if (keep) PWR.raf = requestAnimationFrame(tick); else PWR.running = false;
+}
+let toolVisTarget = 0, toolPosMoving = false;
+const _toolPrevP = new THREE.Vector3(1e9, 0, 0), _toolPrevQ = new THREE.Quaternion(); let _toolPrevVis = -1;
+function toolBusy() {   // is the tool model still easing (fade, dip, follow)?
+  return toolPosMoving || Math.abs(toolVis - toolVisTarget) > 0.004 || toolPush > 0.004;
+}
+function step(now) {
+  const dt = Math.min(0.25, (now - last) / 1000); last = now; frames++; PWR.rendered++;
   // inertia after release
   if (rotId === null) {
     const sp = angVel.length();
     if (sp > 0.02) { _ax.copy(angVel).normalize(); _dq.setFromAxisAngle(_ax, sp * dt); targetQ.premultiply(_dq); angVel.multiplyScalar(Math.exp(-3.4 * dt)); } else angVel.set(0, 0, 0);
   }
-  updateSpin(dt);
+  updateSpin(dt); updateKeys(dt);
   targetQ.normalize(); _iq.copy(ballQ);
-  ballQ.slerp(targetQ, 1 - Math.exp(-32 * dt)).normalize();
+  const qa = 1 - Math.abs(ballQ.dot(targetQ));
+  if (qa > 1e-9) { ballQ.slerp(targetQ, 1 - Math.exp(-32 * dt)).normalize(); if (1 - Math.abs(ballQ.dot(targetQ)) < 2e-9) ballQ.copy(targetQ); }
   _qs.copy(ballQ).multiply(_iq.invert()); rotSpeed = 2 * Math.acos(Math.min(1, Math.abs(_qs.w))) / Math.max(dt, 1e-3);
+  if (1 - Math.abs(_qs.w) > 1e-10) shadowDirty = true;
   Sfx.rotate(rotSpeed);
   // keep carving under a held finger while the ball turns beneath it
   if (rotSpeed > 0.08) for (const p of pointers.values()) if (p.role === 'carve') carveAt(p, p.x, p.y, false);
+  const za = Math.abs(zoomT - zoom); if (za > 2e-4) zoom += (zoomT - zoom) * (1 - Math.exp(-9 * dt)); else zoom = zoomT;
   updateCamera(dt); updateTool(dt); updateParticles(dt);
-  for (const p of pointers.values()) if (p.role === 'carve') dwellCarve(p, now);
-  pumpMeshing();
+  let held = false;
+  for (const p of pointers.values()) if (p.role === 'carve') { dwellCarve(p, now); if (current && p.lastH && p.dwell < 7) held = true; }
+  pumpMeshing(now);
   frameTimes.push(dt); if (frameTimes.length > 240) frameTimes.shift();
+  if (shadowDirty) { renderer.shadowMap.needsUpdate = true; shadowDirty = false; PWR.shadowUpdates++; }
   renderer.render(scene, camera);
-  requestAnimationFrame(frame);
+  const meshPending = pendingJobs > 0 || chunkDirty.some((x) => x);
+  const moving = rotId !== null || angVel.lengthSq() > 0 || SPIN.dir !== null || SPIN.w !== 0 || KEYS.size > 0 || KEYROT.yaw !== 0 || KEYROT.pitch !== 0 || 1 - Math.abs(ballQ.dot(targetQ)) > 1e-9
+    || Math.abs(zoomT - zoom) > 0 || particlesAlive() || held || meshPending || toolBusy();
+  return moving;
 }
+
+/* ---- tool size slider ---- */
+const sizeSlider = document.getElementById('sizeSlider'), sizeVal = document.getElementById('sizeVal');
+function refreshSizeUI() { const v = toolSize[toolKey]; sizeSlider.value = Math.round(v * 100); sizeVal.innerHTML = v.toFixed(2).replace(/0$/, '') + '&times;'; }
+sizeSlider.addEventListener('input', () => {
+  toolSize[toolKey] = Math.min(2, Math.max(0.5, +sizeSlider.value / 100));
+  try { localStorage.setItem('whittle-size', JSON.stringify(toolSize)); } catch (e) { /* ignore */ }
+  refreshSizeUI(); shadowDirty = true; wake();
+});
+let sizeTick = 0;
+sizeSlider.addEventListener('input', () => { const n = Math.round(+sizeSlider.value / 10); if (n !== sizeTick) { sizeTick = n; Sfx.init(); Sfx.press(); } });
+sizeSlider.addEventListener('pointerdown', () => { sizeTick = Math.round(+sizeSlider.value / 10); });
+const _setTool0 = setTool;
+setTool = function (k) { _setTool0(k); refreshSizeUI(); shadowDirty = true; wake(); };
+
+/* ---- keyboard turning (PC): A/D or Left/Right rotate, W/S or Up/Down tilt, smooth while held ---- */
+const KEYS = new Set();
+const KEYMAP = { a: 'l', arrowleft: 'l', d: 'r', arrowright: 'r', w: 'u', arrowup: 'u', s: 'd', arrowdown: 'd' };
+const KEYROT = { yaw: 0, pitch: 0 };          // current angular speeds (rad/s), eased
+function typingTarget(t) { return t && (t.tagName === 'INPUT' && t.type !== 'range' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable); }
+window.addEventListener('keydown', (e) => {
+  const m = KEYMAP[e.key.toLowerCase()]; if (!m || e.ctrlKey || e.metaKey || e.altKey || typingTarget(e.target)) return;
+  if (e.target && e.target.tagName === 'INPUT') e.target.blur();
+  e.preventDefault(); KEYS.add(m); wake();
+});
+window.addEventListener('keyup', (e) => { const m = KEYMAP[e.key.toLowerCase()]; if (m) KEYS.delete(m); });
+window.addEventListener('blur', () => KEYS.clear());
+const KEY_SPEED = 1.1;
+function updateKeys(dt) {
+  const yawT = ((KEYS.has('r') ? 1 : 0) - (KEYS.has('l') ? 1 : 0)) * KEY_SPEED, pitchT = ((KEYS.has('d') ? 1 : 0) - (KEYS.has('u') ? 1 : 0)) * KEY_SPEED;
+  const k = 1 - Math.exp(-7 * dt);
+  KEYROT.yaw += (yawT - KEYROT.yaw) * k; KEYROT.pitch += (pitchT - KEYROT.pitch) * k;
+  if (Math.abs(KEYROT.yaw) < 0.01 && yawT === 0) KEYROT.yaw = 0;
+  if (Math.abs(KEYROT.pitch) < 0.01 && pitchT === 0) KEYROT.pitch = 0;
+  if (KEYROT.yaw) targetQ.premultiply(_sq.setFromAxisAngle(_oy, KEYROT.yaw * dt));
+  if (KEYROT.pitch) targetQ.premultiply(_sq.setFromAxisAngle(_wx, KEYROT.pitch * dt));
+}
+
+/* ---- snap a pic: instant-photo card (all local, no network) ---- */
+function synthShutter(ctx, chain, noise, t) {
+  const out = chain.input;
+  const click = (tt, f0, f1, dur, amp, q) => {
+    const ns = ctx.createBufferSource(); ns.buffer = noise;
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = q; bp.frequency.setValueAtTime(f0, tt); bp.frequency.exponentialRampToValueAtTime(f1, tt + dur);
+    const g = ctx.createGain(); g.gain.value = 0; g.gain.setValueAtTime(0.0001, tt); g.gain.linearRampToValueAtTime(amp, tt + 0.003); g.gain.exponentialRampToValueAtTime(0.0001, tt + dur);
+    ns.connect(bp); bp.connect(g); g.connect(out); g.connect(chain.send); ns.start(tt, Math.random() * 2); ns.stop(tt + dur + 0.02);
+  };
+  click(t, 3200, 1400, 0.035, 0.27, 1.2);            // mirror up
+  click(t + 0.055, 2400, 900, 0.05, 0.21, 1.0);     // shutter closes
+  // film advance: soft whirring ticks
+  for (let i = 0; i < 7; i++) click(t + 0.2 + i * 0.048, 1500 + i * 60, 1100, 0.03, 0.04, 2.5);
+}
+Sfx.shutter = function () { if (!this.ctx || this.muted) return; this.lastSound = performance.now(); if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {}); synthShutter(this.ctx, this.chain, this.noise, this.ctx.currentTime + 0.005); };
+
+const photoWrap = document.getElementById('photoWrap'), photoCanvas = document.getElementById('photoCanvas');
+let photoBlob = null, photoURL = null;
+function paintRoom(g, w, h) {   // same radial wash as the CSS background
+  const bg = BACKGROUNDS[currentBg];
+  g.save(); g.translate(w * 0.5, h * 0.42); g.scale(1, (h * 0.65) / (w * 0.75));
+  const gr = g.createRadialGradient(0, 0, 0, 0, 0, Math.hypot(w * 0.75, h * 0.65));
+  gr.addColorStop(0, bg.c[0]); gr.addColorStop(0.55, bg.c[1]); gr.addColorStop(1, bg.c[2]);
+  g.fillStyle = gr; g.fillRect(-w * 2, -h * 3, w * 4, h * 6); g.restore();
+}
+function capturePhoto() {
+  const pr = renderer.getPixelRatio();
+  const cw = Math.round(W * pr), ch = Math.round(H * pr);
+  // render once right before reading the canvas (preserveDrawingBuffer is off)
+  if (shadowDirty) { renderer.shadowMap.needsUpdate = true; shadowDirty = false; }
+  renderer.render(scene, camera);
+  const out = document.createElement('canvas');
+  const border = Math.round(cw * 0.045), bottom = Math.round(cw * 0.17);
+  out.width = cw + border * 2; out.height = ch + border + bottom;
+  const g = out.getContext('2d');
+  g.fillStyle = '#fbf8f0'; g.fillRect(0, 0, out.width, out.height);
+  const pic = document.createElement('canvas'); pic.width = cw; pic.height = ch; const pg = pic.getContext('2d');
+  paintRoom(pg, cw, ch);
+  pg.drawImage(renderer.domElement, 0, 0, cw, ch);
+  // slight warm film grading
+  const img = pg.getImageData(0, 0, cw, ch), d = img.data;
+  for (let i = 0; i < d.length; i += 4) {
+    let r = d[i], gg = d[i + 1], b = d[i + 2];
+    r = r * 1.04 + 6; gg = gg * 1.0 + 2; b = b * 0.93;
+    // gentle contrast lift in the mids, lifted blacks
+    r = 14 + r * 0.93; gg = 12 + gg * 0.93; b = 10 + b * 0.92;
+    d[i] = r > 255 ? 255 : r; d[i + 1] = gg > 255 ? 255 : gg; d[i + 2] = b > 255 ? 255 : b;
+  }
+  pg.putImageData(img, 0, 0);
+  // fine grain
+  const grain = pg.getImageData(0, 0, cw, ch), gd = grain.data;
+  for (let i = 0; i < gd.length; i += 4) { const n = (Math.random() - 0.5) * 11; gd[i] += n; gd[i + 1] += n; gd[i + 2] += n; }
+  pg.putImageData(grain, 0, 0);
+  g.drawImage(pic, border, border);
+  g.strokeStyle = 'rgba(90, 70, 40, .18)'; g.lineWidth = Math.max(1, cw * 0.002); g.strokeRect(border, border, cw, ch);
+  return out;
+}
+function showPhoto(cv) {
+  photoCanvas.width = cv.width; photoCanvas.height = cv.height; photoCanvas.getContext('2d').drawImage(cv, 0, 0);
+  const maxW = Math.min(window.innerWidth * 0.86, 520), maxH = window.innerHeight * 0.78 - 70;
+  const sc = Math.min(maxW / cv.width, maxH / (cv.height - 0)) ;
+  document.getElementById('photoCard').style.width = Math.round(cv.width * sc + 24) + 'px';
+  photoWrap.classList.remove('developed'); photoWrap.classList.add('show'); photoWrap.setAttribute('aria-hidden', 'false');
+  setTimeout(() => photoWrap.classList.add('developed'), 350);
+  cv.toBlob((b) => { photoBlob = b; if (photoURL) URL.revokeObjectURL(photoURL); photoURL = b ? URL.createObjectURL(b) : null; }, 'image/png');
+}
+function closePhoto() { photoWrap.classList.remove('show', 'developed'); photoWrap.setAttribute('aria-hidden', 'true'); }
+const isIOS = /iP(hone|ad|od)/.test(navigator.platform) || (navigator.userAgent.includes('Mac') && 'ontouchend' in document);
+document.getElementById('btnSnap').onclick = () => {
+  Sfx.init(); Sfx.shutter();
+  const f = document.getElementById('flash'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on');
+  const cv = capturePhoto(); showPhoto(cv);
+};
+document.getElementById('photoClose').onclick = closePhoto;
+photoWrap.addEventListener('pointerdown', (e) => { if (e.target === photoWrap) closePhoto(); });
+document.getElementById('photoDownload').onclick = () => {
+  if (!photoBlob) return;
+  const name = 'whittle-' + new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-') + '.png';
+  if (isIOS) {   // iOS Safari ignores the download attribute: open the image so it can be saved with a long-press
+    const file = new File([photoBlob], name, { type: 'image/png' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { navigator.share({ files: [file] }).catch(() => {}); return; }
+    window.open(photoURL, '_blank'); return;
+  }
+  const a = document.createElement('a'); a.href = photoURL; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+};
+const shareBtn = document.getElementById('photoShare');
+function refreshShare() {
+  let ok = false; try { ok = !!(navigator.share && navigator.canShare && navigator.canShare({ files: [new File([new Blob(['x'])], 'a.png', { type: 'image/png' })] })); } catch (e) { ok = false; }
+  shareBtn.style.display = ok ? '' : 'none';
+}
+refreshShare();
+shareBtn.onclick = () => { if (!photoBlob) return; const file = new File([photoBlob], 'whittle.png', { type: 'image/png' }); navigator.share({ files: [file], title: 'Whittle' }).catch(() => {}); };
+
+/* ---- battery saver toggle + page visibility ---- */
+// audio: suspend the context after a few seconds of silence (checked by a timer, so it also works while the render loop is asleep)
+setInterval(() => { const c = Sfx.ctx; if (c && c.state === 'running' && performance.now() - Sfx.lastSound > 4500) c.suspend().catch(() => {}); }, 1500);
+const btnEco = document.getElementById('btnEco');
+function refreshEcoUI() { btnEco.classList.toggle('on', ECO); btnEco.setAttribute('aria-pressed', ECO); }
+function setEco(on) {
+  ECO = !!on; try { localStorage.setItem('whittle-eco', ECO ? '1' : '0'); } catch (e) { /* private mode */ }
+  refreshEcoUI(); layout(); adaptScale = 1; layout();
+  toast(ECO ? 'battery saver on' : 'battery saver off'); wake();
+}
+btnEco.onclick = () => setEco(!ECO);
+refreshEcoUI();
+// wake the render loop on any input
+for (const ev of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'wheel', 'keydown', 'touchstart']) window.addEventListener(ev, wake, { passive: true, capture: true });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    PWR.hidden = true;
+    if (PWR.raf) cancelAnimationFrame(PWR.raf); PWR.raf = 0; PWR.running = false;
+    if (Sfx.ctx && Sfx.ctx.state === 'running') Sfx.ctx.suspend().catch(() => {});
+  } else { PWR.hidden = false; last = performance.now(); wake(); }
+});
 
 /* =============================================================================
    BOOT
@@ -1164,7 +1487,7 @@ layout(); setTool('gouge'); refreshHistoryUI();
   document.getElementById('loading').style.opacity = 0; window.__ready = true;
   for (const id of Object.keys(WOODS)) { loadSet(WOODS[id].asset).catch((e) => console.error(e)); loadSet(WOODS[id].bark).catch((e) => console.error(e)); }
 })();
-requestAnimationFrame(frame);
+wake();
 
 // small hooks for the headless test-suite
 window.__wood = {
@@ -1174,8 +1497,8 @@ window.__wood = {
   ballScreen() { const v = new THREE.Vector3(0, 0, 0); v.project(camera); const e = new THREE.Vector3(1, 0, 0).project(camera); return { cx: (v.x + 1) / 2 * W, cy: (1 - v.y) / 2 * H, r: Math.abs(e.x - v.x) / 2 * W }; },
   screenOf(x, y, z) { const v = new THREE.Vector3(x, y, z).applyQuaternion(ballQ).project(camera); return { x: (v.x + 1) / 2 * W, y: (1 - v.y) / 2 * H }; },
   hit(px, py) { const h = hitLog(px, py); return h && { p: h.obj.toArray(), n: h.no.toArray() }; }, LOGINFO: LOG,
-  setEuler(x, y, z) { ballQ.setFromEuler(new THREE.Euler(x, y, z, 'XYZ')); targetQ.copy(ballQ); },
-  setZoomNow(z) { zoomT = z; }, THREE, setWood, setTool, undo, redo, resetBlock, setSpin, setSpinSpeed, setBg,
+  setEuler(x, y, z) { ballQ.setFromEuler(new THREE.Euler(x, y, z, 'XYZ')); targetQ.copy(ballQ); shadowDirty = true; wake(); },
+  setZoomNow(z) { zoomT = z; wake(); }, THREE, setWood, setTool, undo, redo, resetBlock, setSpin, setSpinSpeed, setBg,
   get spin() { return { dir: SPIN.dir, w: SPIN.w, speed: SPIN.speed, kind: SPIN.kind }; }, get bg() { return currentBg; }, get tool() { return toolKey; },
   fieldAt(x, y, z) { return sampleField(x, y, z, false); },
   perf() {
@@ -1184,6 +1507,10 @@ window.__wood = {
       meshMsAvg: avg(PERF.meshMs), meshMsMax: mx(PERF.meshMs), stampMsAvg: avg(PERF.stampMs), stampMsMax: mx(PERF.stampMs), jobs: PERF.jobs, workers: WORKERS.length,
       fps: frameTimes.length ? 1 / avg(frameTimes) : 0, frameMsMax: mx(frameTimes) * 1000, undoCells: strokes.map((s) => s.cells) };
   },
+  power() { return { rendered: PWR.rendered, ticks: PWR.ticks, running: PWR.running, skip: PWR.skip, refreshHz: +(1000 / PWR.vsync).toFixed(1), eco: ECO, pixelRatio: renderer.getPixelRatio(), shadowUpdates: PWR.shadowUpdates, workers: WORKERS.length, cell: V.h, audio: Sfx.ctx ? Sfx.ctx.state : 'none', liveChips, liveDust, hidden: document.hidden }; },
+  setEco, get eco() { return ECO; },
+  pstat() { return { ...PSTAT }; },
+  dbg() { return { keys: [...KEYS], keyrot: { ...KEYROT }, spin: { ...SPIN }, angVel: angVel.length(), rotId, qdiff: 1 - Math.abs(ballQ.dot(targetQ)), zoom: zoomT - zoom, particles: particlesAlive(), tool: toolBusy(), pointers: pointers.size, dirty: chunkDirty.some((x) => x), pending: pendingJobs, running: PWR.running, rendered: PWR.rendered }; },
   resetPerf() { PERF.meshMs.length = 0; PERF.stampMs.length = 0; frameTimes.length = 0; },
 };
 </script>
