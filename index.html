@@ -43,6 +43,7 @@
   .spd svg { width: 19px; height: 19px; fill: currentColor; stroke: none; }
   .sep { width: 6px; }
   @media (max-width: 440px) { #spinRow { gap: 4px; } #spinRow .icon.sm { width: 28px; } #spinRow .spd { width: 24px; } #spinRow .sep { width: 2px; } #spinRow .rowlabel { width: 32px; } }
+  @media (max-width: 380px) { #topLeft .row { gap: 3px; } #spinRow { gap: 3px; } #spinRow .icon.sm { width: 26px; } #spinRow .spd { width: 22px; } #spinRow .sep { width: 1px; } #topLeft .rowlabel { width: 28px; font-size: 10.5px; } }
   #sizeSlider { -webkit-appearance: none; appearance: none; width: 132px; height: 28px; margin: 0; background: transparent; cursor: pointer; touch-action: none; }
   #sizeSlider::-webkit-slider-runnable-track { height: 6px; border-radius: 2px; background: var(--paper); border: 1px solid var(--paper-edge); box-shadow: inset 0 1px 2px rgba(80, 55, 25, .22); }
   #sizeSlider::-moz-range-track { height: 6px; border-radius: 2px; background: var(--paper); border: 1px solid var(--paper-edge); }
@@ -53,6 +54,8 @@
   .swatch { width: 24px; height: 22px; border-radius: 3px; }
   .swatch.active { transform: translateY(1px); border-color: #8c7248; box-shadow: inset 0 0 0 2px rgba(255, 250, 235, .92), 0 0 0 1.5px #7a5b36; }
   .icon.round { border-radius: 50%; }
+  #bgRow .bgsep { width: 2px; height: 16px; background: rgba(110, 85, 50, .28); border-radius: 1px; margin: 0 1px; }
+  @media (max-width: 440px) { #bgRow { gap: 4px; } #bgRow .swatch { width: 22px; } }
   #flash { position: fixed; inset: 0; z-index: 20; background: #fffdf6; opacity: 0; pointer-events: none; }
   #flash.on { animation: flashA .42s ease-out; }
   @keyframes flashA { 0% { opacity: 0; } 12% { opacity: .92; } 100% { opacity: 0; } }
@@ -110,10 +113,11 @@
     <button class="icon sm" id="btnSpinU" title="Tumble up" aria-label="Tumble up" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M12 19V5"/><path d="m6 11 6-6 6 6"/></svg></button>
     <button class="icon sm" id="btnSpinD" title="Tumble down" aria-label="Tumble down" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M12 5v14"/><path d="m6 13 6 6 6-6"/></svg></button>
     <span class="sep"></span>
-    <button class="tag spd" data-spd="0" title="Slow" aria-label="Slow spin"><svg viewBox="0 0 14 14"><rect x="0.4" y="8.5" width="2.7" height="3.5" rx="0.8"/><rect x="3.9" y="6" width="2.7" height="6" rx="0.8" opacity=".25"/><rect x="7.4" y="3.5" width="2.7" height="8.5" rx="0.8" opacity=".25"/><rect x="10.9" y="1" width="2.7" height="11" rx="0.8" opacity=".25"/></svg></button>
-    <button class="tag spd" data-spd="1" title="Medium" aria-label="Medium spin"><svg viewBox="0 0 14 14"><rect x="0.4" y="8.5" width="2.7" height="3.5" rx="0.8"/><rect x="3.9" y="6" width="2.7" height="6" rx="0.8"/><rect x="7.4" y="3.5" width="2.7" height="8.5" rx="0.8" opacity=".25"/><rect x="10.9" y="1" width="2.7" height="11" rx="0.8" opacity=".25"/></svg></button>
-    <button class="tag spd" data-spd="2" title="Fast" aria-label="Fast spin"><svg viewBox="0 0 14 14"><rect x="0.4" y="8.5" width="2.7" height="3.5" rx="0.8"/><rect x="3.9" y="6" width="2.7" height="6" rx="0.8"/><rect x="7.4" y="3.5" width="2.7" height="8.5" rx="0.8"/><rect x="10.9" y="1" width="2.7" height="11" rx="0.8" opacity=".25"/></svg></button>
-    <button class="tag spd" data-spd="3" title="Fastest" aria-label="Fastest spin"><svg viewBox="0 0 14 14"><rect x="0.4" y="8.5" width="2.7" height="3.5" rx="0.8"/><rect x="3.9" y="6" width="2.7" height="6" rx="0.8"/><rect x="7.4" y="3.5" width="2.7" height="8.5" rx="0.8"/><rect x="10.9" y="1" width="2.7" height="11" rx="0.8"/></svg></button>
+    <button class="tag spd" data-spd="0" title="Slow" aria-label="Slow spin"><svg viewBox="0 0 14 14"><rect x="0.30" y="9.50" width="2.2" height="3.00" rx="0.7"/><rect x="3.05" y="7.40" width="2.2" height="5.10" rx="0.7" opacity=".25"/><rect x="5.80" y="5.30" width="2.2" height="7.20" rx="0.7" opacity=".25"/><rect x="8.55" y="3.20" width="2.2" height="9.30" rx="0.7" opacity=".25"/><rect x="11.30" y="1.10" width="2.2" height="11.40" rx="0.7" opacity=".25"/></svg></button>
+    <button class="tag spd" data-spd="1" title="Medium" aria-label="Medium spin"><svg viewBox="0 0 14 14"><rect x="0.30" y="9.50" width="2.2" height="3.00" rx="0.7"/><rect x="3.05" y="7.40" width="2.2" height="5.10" rx="0.7"/><rect x="5.80" y="5.30" width="2.2" height="7.20" rx="0.7" opacity=".25"/><rect x="8.55" y="3.20" width="2.2" height="9.30" rx="0.7" opacity=".25"/><rect x="11.30" y="1.10" width="2.2" height="11.40" rx="0.7" opacity=".25"/></svg></button>
+    <button class="tag spd" data-spd="2" title="Fast" aria-label="Fast spin"><svg viewBox="0 0 14 14"><rect x="0.30" y="9.50" width="2.2" height="3.00" rx="0.7"/><rect x="3.05" y="7.40" width="2.2" height="5.10" rx="0.7"/><rect x="5.80" y="5.30" width="2.2" height="7.20" rx="0.7"/><rect x="8.55" y="3.20" width="2.2" height="9.30" rx="0.7" opacity=".25"/><rect x="11.30" y="1.10" width="2.2" height="11.40" rx="0.7" opacity=".25"/></svg></button>
+    <button class="tag spd" data-spd="3" title="Fastest" aria-label="Fastest spin"><svg viewBox="0 0 14 14"><rect x="0.30" y="9.50" width="2.2" height="3.00" rx="0.7"/><rect x="3.05" y="7.40" width="2.2" height="5.10" rx="0.7"/><rect x="5.80" y="5.30" width="2.2" height="7.20" rx="0.7"/><rect x="8.55" y="3.20" width="2.2" height="9.30" rx="0.7"/><rect x="11.30" y="1.10" width="2.2" height="11.40" rx="0.7" opacity=".25"/></svg></button>
+    <button class="tag spd cracked" data-spd="4" title="Cracked" aria-label="Cracked spin"><svg viewBox="0 0 14 14"><rect x="0.30" y="9.50" width="2.2" height="3.00" rx="0.7" fill="#d23b2e"/><rect x="3.05" y="7.40" width="2.2" height="5.10" rx="0.7" fill="#d23b2e"/><rect x="5.80" y="5.30" width="2.2" height="7.20" rx="0.7" fill="#d23b2e"/><rect x="8.55" y="3.20" width="2.2" height="9.30" rx="0.7" fill="#d23b2e"/><rect x="11.30" y="1.10" width="2.2" height="11.40" rx="0.7" fill="#d23b2e"/></svg></button>
   </div>
   <div class="row" id="bgRow"><span class="rowlabel">room</span></div>
   <div class="row" id="sizeRow"><span class="rowlabel">size</span><input type="range" id="sizeSlider" min="50" max="200" step="5" value="100" aria-label="Tool size"><span id="sizeVal">1.0&times;</span></div>
@@ -166,8 +170,13 @@ const BACKGROUNDS = [
   { id: 'mist',  name: 'Mist',  c: ['#e6f0f6', '#d3e3ee', '#bed2e2'], shadow: [52, 70, 92],   ground: 0xb4cadc },
   { id: 'blush', name: 'Blush', c: ['#fcebe3', '#f5d9cc', '#e9c5b5'], shadow: [100, 64, 52],  ground: 0xe4bfae },
   { id: 'lilac', name: 'Lilac', c: ['#eee8f6', '#ddd3ec', '#cbbfdf'], shadow: [74, 62, 100],  ground: 0xc4b8da },
+  // photographic scenes: small pre-blurred JPEGs made from Poly Haven 1K HDRIs (all CC0)
+  { id: 'forest',   name: 'Forest',      c: ['#dfe6cf', '#c3cfae', '#a9b892'], shadow: [46, 62, 36],  ground: 0xb3bf98, img: 'env/forest_blur.jpg' },    // Poly Haven "Epping Forest 01"
+  { id: 'beach',    name: 'Beach',       c: ['#eef1ee', '#d9e2e6', '#c9c2ae'], shadow: [96, 88, 66],  ground: 0xd8cfb6, img: 'env/beach_blur.jpg' },     // Poly Haven "Spiaggia di Mondello"
+  { id: 'sunroom',  name: 'Sunroom',     c: ['#f6f2ea', '#e9e1d3', '#d8cbb6'], shadow: [110, 92, 66], ground: 0xdccdb4, img: 'env/sunroom_blur.jpg' },   // Poly Haven "Lebombo" (sunlit white interior)
+  { id: 'workshop', name: 'Woodshop',    c: ['#e8dfc8', '#d3c5a4', '#b8a783'], shadow: [92, 74, 44],  ground: 0xc9b892, img: 'env/workshop_blur.jpg' },  // Poly Haven "Carpentry Shop 02"
 ];
-const CARVE_SAMPLE_URLS = [];   // synthesis is the path; to audition a recording, list e.g. 'sounds/carve.wav' here
+const CRACKLE_SLICES = [[0.0, 0.16], [0.18, 0.16], [0.36, 0.16]];   // offsets of the three crackles inside sounds/crackle.wav
 const ZOOM_MIN = 0.4, ZOOM_MAX = 1.3;
 
 /* =============================================================================
@@ -257,35 +266,89 @@ const Sfx = {
     const lp = this.ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 260;
     this.rotGain = this.ctx.createGain(); this.rotGain.gain.value = 0;
     src.connect(lp); lp.connect(this.rotGain); this.rotGain.connect(this.chain.input); src.start();
-    if (CARVE_SAMPLE_URLS.length) this.loadSample();
+    this.loadCarveSamples();
   },
-  async loadSample() {
-    for (const url of CARVE_SAMPLE_URLS) {
-      try { const r = await fetch(url); if (!r.ok) continue; this.sample = await this.ctx.decodeAudioData(await r.arrayBuffer()); return; } catch (e) { /* keep synthesis */ }
+  // ---- continuous carving / sanding voices ----
+  // Carving: one looping recording of real knife-on-wood scraping (Freesound 481852 "Wood Carving" by craigsmith, CC0),
+  // running the whole time the tool cuts. Loudness, brightness and playback rate follow the stroke speed and depth,
+  // smoothed over ~100 ms so there is no zig-zag amplitude rhythm. Occasional short wood crackles (Freesound 481889,
+  // craigsmith, CC0) are sprinkled in at irregular intervals. Sanding: one continuous filtered-noise whisper, same idea.
+  carveLoop: null, crackleBank: null, samplesLoading: false, cv: null, sv: null, crackleAt: 0, grainAt: 0,
+  loadCarveSamples() {
+    if (this.samplesLoading || !this.ctx) return; this.samplesLoading = true;
+    const get = async (url) => { const r = await fetch(url); if (!r.ok) throw new Error(url); return this.ctx.decodeAudioData(await r.arrayBuffer()); };
+    get('sounds/carve_loop.mp3').then((b) => { this.carveLoop = b; }).catch(() => {});
+    get('sounds/crackle.wav').then((b) => { this.crackleBank = b; }).catch(() => {});
+  },
+  ensureVoices() {
+    const ctx = this.ctx;
+    if (!this.cv && this.carveLoop) {
+      const src = ctx.createBufferSource(); src.buffer = this.carveLoop; src.loop = true;
+      const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 160;
+      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2400; lp.Q.value = 0.5;
+      const g = ctx.createGain(); g.gain.value = 0;
+      src.connect(hp); hp.connect(lp); lp.connect(g); g.connect(this.chain.input); g.connect(this.chain.send);
+      src.start(0, Math.random() * this.carveLoop.duration);
+      this.cv = { src, lp, g };
+    }
+    if (!this.sv) {   // sanding whisper: looping noise through a band-pass, always running at gain 0
+      const src = ctx.createBufferSource(); src.buffer = this.noise; src.loop = true;
+      const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 3200; bp.Q.value = 0.6;
+      const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 1300;
+      const g = ctx.createGain(); g.gain.value = 0;
+      src.connect(bp); bp.connect(hp); hp.connect(g); g.connect(this.chain.input); g.connect(this.chain.send);
+      src.start();
+      this.sv = { src, bp, g };
     }
   },
-  carve(woodPitch = 1, vol = 1, dir = 0) {
+  // drive a continuous gain: rise toward `level`, then (if the tool stops feeding it) fall away after `hold` seconds
+  drive(param, now, level, hold, up, down) {
+    param.cancelScheduledValues(now);
+    param.setTargetAtTime(level, now, up);
+    param.setTargetAtTime(0, now + hold, down);
+  },
+  carve(woodPitch = 1, vol = 1, dir = 0, depth = 1) {
     if (!this.ctx || this.muted) return;
     this.lastSound = performance.now(); if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
-    const now = this.ctx.currentTime; if (now - this.lastCarve < 0.13) return; this.lastCarve = now;
-    if (this.sample) return this.playSample(woodPitch, vol, now);
-    synthBrush(this.ctx, this.chain, this.noise, now + 0.005, { vol });
+    const now = this.ctx.currentTime;
+    this.ensureVoices();
+    if (!this.cv) {   // sample not loaded yet (or failed): the old soft brush, rate limited
+      if (now - this.lastCarve < 0.13) return; this.lastCarve = now;
+      synthBrush(this.ctx, this.chain, this.noise, now + 0.005, { vol }); return;
+    }
+    const spd = THREE.MathUtils.clamp((vol - 0.6) / 0.5, 0, 1);          // 0 = slow, 1 = fast stroke
+    const dep = THREE.MathUtils.clamp((depth - 1) / 4, 0, 1);            // 0 = first pass, 1 = worked deep
+    const level = 0.45 * (0.38 + 0.62 * spd) * (0.85 + 0.35 * dep) / Math.sqrt(woodPitch || 1);
+    this.drive(this.cv.g.gain, now, level, 0.14, 0.035, 0.07);
+    this.cv.lp.frequency.setTargetAtTime((1800 + 4200 * spd + 900 * dep) , now, 0.08);
+    this.cv.src.playbackRate.setTargetAtTime((0.9 + 0.2 * spd) * woodPitch, now, 0.1);
+    // grain density: short crackles, more often on fast / deep strokes, spaced irregularly (never periodic)
+    const rate = 0.5 + 2.6 * spd + 1.2 * dep;                              // crackles per second
+    if (now >= this.crackleAt) {
+      if (this.crackleAt > 0 && this.crackleBank) this.playCrackle(now + 0.005, 0.06 + 0.10 * spd + 0.05 * dep);
+      this.crackleAt = now - Math.log(1 - Math.random() * 0.999) / rate;  // exponential (Poisson) spacing
+    }
+  },
+  playCrackle(t, gain) {
+    const ctx = this.ctx, i = Math.floor(Math.random() * CRACKLE_SLICES.length), [off, len] = CRACKLE_SLICES[i];
+    const s = ctx.createBufferSource(); s.buffer = this.crackleBank; s.playbackRate.value = rnd(0.86, 1.16);
+    const g = ctx.createGain(); g.gain.value = gain * rnd(0.7, 1.1);
+    const pn = panner(ctx, rnd(-0.3, 0.3));
+    s.connect(g); if (pn) { g.connect(pn); pn.connect(this.chain.input); } else g.connect(this.chain.input);
+    s.start(t, off, len);
   },
   sand(vol = 1) {
     if (!this.ctx || this.muted) return;
     this.lastSound = performance.now(); if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
-    const now = this.ctx.currentTime; if (now - (this.lastSand || 0) < 0.16) return; this.lastSand = now;
-    synthSand(this.ctx, this.chain, this.noise, now + 0.005, { vol });
-  },
-  playSample(pitch, vol, t) {
-    const b = this.sample, rate = rnd(0.95, 1.05), slice = Math.min(b.duration, rnd(0.22, 0.4)), off = b.duration > slice ? Math.random() * (b.duration - slice) : 0;
-    const s = this.ctx.createBufferSource(); s.buffer = b; s.playbackRate.value = rate;
-    const g = this.ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.5 * vol, t + 0.02); g.gain.setValueAtTime(0.5 * vol, t + slice / rate - 0.06); g.gain.linearRampToValueAtTime(0.0001, t + slice / rate);
-    s.connect(g); g.connect(this.chain.input); g.connect(this.chain.send); s.start(t, off, slice);
+    const now = this.ctx.currentTime;
+    this.ensureVoices();
+    const spd = THREE.MathUtils.clamp((vol - 0.6) / 0.4, 0, 1);
+    this.drive(this.sv.g.gain, now, 0.075 * (0.45 + 0.55 * spd), 0.16, 0.04, 0.08);
+    this.sv.bp.frequency.setTargetAtTime(2800 + 1400 * spd, now, 0.1);
   },
   press() { if (!this.ctx || this.muted) return; this.lastSound = performance.now(); if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {}); synthPress(this.ctx, this.chain, this.noise, this.ctx.currentTime + 0.003); },
   rotate(speed) { if (!this.rotGain || this.muted) return; if (speed > 0.05) { this.lastSound = performance.now(); if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {}); } this.rotGain.gain.setTargetAtTime(Math.min(0.03, speed * 0.008), this.ctx.currentTime, 0.1); },
-  setMuted(m) { this.muted = m; if (this.rotGain && m) this.rotGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.05); },
+  setMuted(m) { this.muted = m; if (this.rotGain && m) this.rotGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.05); if (m && this.ctx) { for (const v of [this.cv, this.sv]) if (v) { v.g.gain.cancelScheduledValues(this.ctx.currentTime); v.g.gain.setTargetAtTime(0, this.ctx.currentTime, 0.03); } } },
   // offline renders used by the test-suite / the preview
   async renderOffline(kind) {
     const sr = 44100, ctx = new OfflineAudioContext(1, sr, sr), chain = buildChain(ctx), noise = makeNoise(ctx);
@@ -797,7 +860,7 @@ toolGroup.scale.setScalar(0.95);
 const toolSize = { knife: 1, gouge: 1, chisel: 1, sand: 1 };
 try { const sv = JSON.parse(localStorage.getItem('whittle-size') || '{}'); for (const k of Object.keys(toolSize)) if (sv[k] >= 0.5 && sv[k] <= 2) toolSize[k] = sv[k]; } catch (e) { /* ignore */ }
 const tscale = () => toolSize[toolKey] || 1;
-let toolKey = 'gouge'; function setTool(k) { toolKey = k; for (const [n, b] of Object.entries(toolBlades)) b.visible = n === TOOLS[k].blade; toolParts.handle.visible = toolParts.fer.visible = TOOLS[k].kind !== 'sand'; document.querySelectorAll('#tools .tag').forEach((b) => b.classList.toggle('active', b.dataset.tool === k)); }
+let toolKey = 'chisel'; function setTool(k) { toolKey = k; for (const [n, b] of Object.entries(toolBlades)) b.visible = n === TOOLS[k].blade; toolParts.handle.visible = toolParts.fer.visible = TOOLS[k].kind !== 'sand'; document.querySelectorAll('#tools .tag').forEach((b) => b.classList.toggle('active', b.dataset.tool === k)); }
 
 /* =============================================================================
    SHAVINGS + DUST
@@ -1122,7 +1185,7 @@ function stampSeg(p, A, B, spd, depthMul) {
   current.stamps++; current.len = (current.len || 0) + A.obj.distanceTo(B.obj); current.path.push({ p: B.obj.clone(), L: current.len }); if (current.path.length > 1500) current.path.shift();
   _t.copy(B.nw).sub(lastFxN); if (_t.lengthSq() < 1e-8) _t.set(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)); _t.setLength(1); lastFxN.copy(B.nw);
   if (sanding) { spawnDust(B.pw, B.nw); toolPush = 0.35; Sfx.sand(THREE.MathUtils.clamp(0.7 + spd * 0.4, 0.6, 1.0)); return; }
-  if (changed) { spawnShavings(B.pw, 0, _t.multiplyScalar(0.6), B.nw); toolPush = 1; Sfx.carve(WOODS[currentWood].pitch, THREE.MathUtils.clamp(0.7 + spd * 0.5, 0.6, 1.1), strokeDir); }
+  if (changed) { spawnShavings(B.pw, 0, _t.multiplyScalar(0.6), B.nw); toolPush = 1; Sfx.carve(WOODS[currentWood].pitch, THREE.MathUtils.clamp(0.7 + spd * 0.5, 0.6, 1.1), strokeDir, depthMul); }
 }
 function carveAt(p, x, y, first) {
   if (!current) return;
@@ -1196,7 +1259,7 @@ for (const [id, t] of Object.entries(TOOLS)) {
   const b = document.createElement('button'); b.className = 'tag'; b.dataset.tool = id; b.textContent = t.name; b.onclick = () => setTool(id); toolsEl.appendChild(b);
 }
 /* ---- turntable auto-spin: left/right turn the log about its own long axis, up/down tumble it about the horizontal screen axis ---- */
-const SPIN_SPEEDS = [0.2, 0.8, 1.5, 3.0];                    // rad/s: slow, medium, fast, fastest (fastest = 2x fast)
+const SPIN_SPEEDS = [0.2, 0.8, 1.5, 3.0, 7.0];              // rad/s: slow, medium, fast, fastest (2x fast), cracked (over the top)
 const SPIN = { dir: null, speed: 1, w: 0, kind: 'long', sign: 1 };
 const spinBtns = { left: document.getElementById('btnSpinL'), right: document.getElementById('btnSpinR'), up: document.getElementById('btnSpinU'), down: document.getElementById('btnSpinD') };
 const _sa = new THREE.Vector3(), _sq = new THREE.Quaternion(), _wx = new THREE.Vector3(1, 0, 0), _oy = new THREE.Vector3(0, 1, 0);
@@ -1225,6 +1288,8 @@ function setBg(i) {
   wake();
   currentBg = i; const b = BACKGROUNDS[i], st = document.documentElement.style;
   st.setProperty('--bg0', b.c[0]); st.setProperty('--bg1', b.c[1]); st.setProperty('--bg2', b.c[2]);
+  if (b.img) { document.body.style.backgroundImage = `url("${b.img}")`; document.body.style.backgroundSize = 'cover'; document.body.style.backgroundPosition = 'center'; }
+  else { document.body.style.backgroundImage = ''; }
   const c1 = new THREE.Color(b.c[1]); st.setProperty('--bgload', `rgba(${Math.round(c1.r * 255)}, ${Math.round(c1.g * 255)}, ${Math.round(c1.b * 255)}, .85)`);
   hemi.groundColor.setHex(b.ground); window.__paintBlob(b.shadow);
   document.querySelectorAll('#bgRow .swatch').forEach((el, j) => { el.classList.toggle('active', j === i); el.setAttribute('aria-pressed', j === i); });
@@ -1232,7 +1297,7 @@ function setBg(i) {
 }
 BACKGROUNDS.forEach((b, i) => {
   const el = document.createElement('button'); el.className = 'swatch'; el.title = b.name; el.setAttribute('aria-label', 'Background ' + b.name);
-  el.style.background = `linear-gradient(135deg, ${b.c[0]} 0%, ${b.c[1]} 55%, ${b.c[2]} 100%)`; el.onclick = () => setBg(i); document.getElementById('bgRow').appendChild(el);
+  el.style.background = b.img ? `url("${b.img}") center/cover` : `linear-gradient(135deg, ${b.c[0]} 0%, ${b.c[1]} 55%, ${b.c[2]} 100%)`; el.onclick = () => setBg(i); if (b.img && !document.querySelector('#bgRow .bgsep')) { const sep = document.createElement('span'); sep.className = 'sep bgsep'; document.getElementById('bgRow').appendChild(sep); } if (b.img) el.classList.add('scene'); document.getElementById('bgRow').appendChild(el);
 });
 try { const sv = +localStorage.getItem('whittle-bg'); if (sv >= 0 && sv < BACKGROUNDS.length && localStorage.getItem('whittle-bg') !== null) setBg(sv); else setBg(0); } catch (e) { setBg(0); }
 btnUndo.onclick = undo; btnRedo.onclick = redo; document.getElementById('btnReset').onclick = resetBlock;
@@ -1377,8 +1442,15 @@ Sfx.shutter = function () { if (!this.ctx || this.muted) return; this.lastSound 
 
 const photoWrap = document.getElementById('photoWrap'), photoCanvas = document.getElementById('photoCanvas');
 let photoBlob = null, photoURL = null;
-function paintRoom(g, w, h) {   // same radial wash as the CSS background
+const sceneImgs = {};   // preloaded scene photos, keyed by url
+for (const b of BACKGROUNDS) if (b.img) { const im = new Image(); im.src = b.img; sceneImgs[b.img] = im; }
+function paintRoom(g, w, h) {   // same radial wash as the CSS background (or the scene photo, cover-fitted)
   const bg = BACKGROUNDS[currentBg];
+  const simg = bg.img && sceneImgs[bg.img];
+  if (simg && simg.complete && simg.naturalWidth) {
+    const iw = simg.naturalWidth, ih = simg.naturalHeight, k = Math.max(w / iw, h / ih);
+    g.drawImage(simg, (w - iw * k) / 2, (h - ih * k) / 2, iw * k, ih * k); return;
+  }
   g.save(); g.translate(w * 0.5, h * 0.42); g.scale(1, (h * 0.65) / (w * 0.75));
   const gr = g.createRadialGradient(0, 0, 0, 0, 0, Math.hypot(w * 0.75, h * 0.65));
   gr.addColorStop(0, bg.c[0]); gr.addColorStop(0.55, bg.c[1]); gr.addColorStop(1, bg.c[2]);
@@ -1478,7 +1550,7 @@ document.addEventListener('visibilitychange', () => {
    BOOT
    ============================================================================= */
 window.addEventListener('resize', layout);
-layout(); setTool('gouge'); refreshHistoryUI();
+layout(); setTool('chisel'); refreshHistoryUI();
 (async () => {
   try {
     { const t0 = performance.now(); initField(); PERF.initMs = performance.now() - t0; }
