@@ -1,0 +1,1049 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<title>Whittle</title>
+<style>
+  :root {
+    --paper: #f1e7d0;
+    --paper-edge: #b79d72;
+    --ink: #4a3823;
+    --ink-soft: rgba(74, 56, 35, 0.62);
+    --press: #e4d3ad;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", "URW Palladio L", Georgia, serif;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; touch-action: none; overscroll-behavior: none;
+    font-family: var(--serif); color: var(--ink);
+    background: radial-gradient(ellipse 75% 65% at 50% 42%, #e6f8da 0%, #d3f0c6 55%, #c0e5b4 100%); }
+  canvas#gl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+
+  /* ---- quiet, tactile controls: paper tags, no blur, no glow ---- */
+  .ui { position: fixed; z-index: 5; pointer-events: none; }
+  .ui > * { pointer-events: auto; }
+  #topLeft { left: max(14px, env(safe-area-inset-left)); top: max(12px, env(safe-area-inset-top)); display: flex; flex-direction: column; gap: 8px; }
+  #topRight { right: max(14px, env(safe-area-inset-right)); top: max(12px, env(safe-area-inset-top)); display: flex; flex-direction: column; gap: 7px; }
+  .row { display: flex; gap: 6px; align-items: center; }
+  .rowlabel { font-size: 11px; font-style: italic; color: var(--ink-soft); width: 38px; letter-spacing: .02em; }
+
+  button { font: inherit; color: var(--ink); background: var(--paper); border: 1px solid var(--paper-edge); border-radius: 3px;
+    box-shadow: 0 2px 0 #a68d63, 0 3px 5px rgba(70, 90, 50, .18); cursor: pointer; transition: transform .07s ease-out, box-shadow .07s ease-out, background-color .15s; padding: 0; }
+  button:active, button.pressed { transform: translateY(2px); box-shadow: 0 0 0 #a68d63, 0 1px 2px rgba(70, 90, 50, .15); background: var(--press); }
+  button:disabled { opacity: .38; cursor: default; box-shadow: 0 1px 0 #a68d63; }
+  button:focus-visible { outline: 2px solid #7a5b36; outline-offset: 2px; }
+  .tag { height: 28px; padding: 0 9px; font-size: 13px; display: inline-flex; align-items: center; gap: 6px; letter-spacing: .01em; }
+  .tag.active { background: var(--press); box-shadow: inset 0 2px 3px rgba(80, 55, 25, .28); border-color: #8c7248; transform: translateY(1px); }
+  .sw { width: 9px; height: 9px; border-radius: 1px; border: 1px solid rgba(60, 40, 20, .45); display: inline-block; }
+  .icon { width: 34px; height: 34px; display: flex; align-items: center; justify-content: center; }
+  button.on { background: var(--press); box-shadow: inset 0 2px 3px rgba(80, 55, 25, .28); border-color: #8c7248; transform: translateY(1px); }
+  .icon svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* left-thumb pad (positioned by script) */
+  #pad { position: fixed; z-index: 2; pointer-events: none; border-radius: 50%; border: 1.5px dashed rgba(98, 76, 48, .38);
+    background: radial-gradient(circle, rgba(120, 95, 60, .07) 0%, rgba(120, 95, 60, .03) 70%, transparent 71%); transition: opacity .6s, border-color .2s; }
+  #pad.active { border-color: rgba(98, 76, 48, .7); background: radial-gradient(circle, rgba(120, 95, 60, .14) 0%, rgba(120, 95, 60, .06) 70%, transparent 71%); }
+  #pad svg { position: absolute; inset: 0; width: 100%; height: 100%; stroke: rgba(98, 76, 48, .5); fill: none; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+  #padDot { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: rgba(98, 76, 48, .55); opacity: 0; transition: opacity .15s; }
+  .hint { position: fixed; z-index: 2; pointer-events: none; font-size: 12.5px; font-style: italic; color: var(--ink-soft); transition: opacity 1.2s; text-align: center; }
+  #toast { position: fixed; z-index: 6; left: 50%; bottom: 14px; transform: translateX(-50%); font-size: 12px; font-style: italic; color: var(--ink-soft); pointer-events: none; opacity: 0; transition: opacity .5s; }
+  #loading { position: fixed; z-index: 7; inset: 0; display: flex; align-items: center; justify-content: center; font-style: italic; font-size: 15px; color: var(--ink-soft); background: rgba(214, 240, 200, .85); transition: opacity .8s; pointer-events: none; }
+</style>
+<script type="importmap">{ "imports": { "three": "./lib/three.module.min.js" } }</script>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="loading">sanding the block…</div>
+
+<div id="pad"><svg viewBox="0 0 100 100">
+  <path d="M50 14 v-0.01 M50 14 L44 21 M50 14 L56 21"/><path d="M50 86 L44 79 M50 86 L56 79"/>
+  <path d="M14 50 L21 44 M14 50 L21 56"/><path d="M86 50 L79 44 M86 50 L79 56"/>
+  <path d="M33 33 a24 24 0 0 1 34 0" opacity=".0"/></svg><div id="padDot"></div></div>
+<div id="hintPad" class="hint">turn the wood</div>
+<div id="hintCarve" class="hint">carve here</div>
+<div id="toast"></div>
+
+<div id="topLeft" class="ui">
+  <div class="row" id="woods"></div>
+  <div class="row" id="tools"></div>
+</div>
+<div id="topRight" class="ui">
+  <button class="icon" id="btnUndo" title="Undo (Ctrl+Z)" aria-label="Undo"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
+  <button class="icon" id="btnRedo" title="Redo (Ctrl+Y)" aria-label="Redo"><svg viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button>
+  <button class="icon" id="btnReset" title="New block" aria-label="New block"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button>
+  <button class="icon" id="btnSound" title="Sound" aria-label="Sound"><svg viewBox="0 0 24 24"><path d="M11 5 6 9H2v6h4l5 4z"/><path class="wave" d="M15.5 8.5a5 5 0 0 1 0 7"/><path class="wave" d="M18.5 5.5a9 9 0 0 1 0 13"/><path class="mute" d="m16 9 6 6m0-6-6 6" style="display:none"/></svg></button>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { RGBELoader } from './lib/RGBELoader.js';
+
+/* =============================================================================
+   CONFIG — woods, barks and tools
+   Textures: Poly Haven (CC0). Veneers: white_maple_veneer, oak_veneer_01, cherry_veneer,
+   sapele_veneer (cedar detail). Barks: trident_maple_bark, bark_brown_02, sakura_bark,
+   japanese_cedar_bark. Lighting: HDRI studio_small_03 (reflections/light only).
+   ============================================================================= */
+const params = new URLSearchParams(location.search);
+const IS_TOUCH = matchMedia('(pointer: coarse)').matches;
+const TEX_Q = params.get('tex') || '1k';
+// colours are sRGB hex; bark tint multiplies the (optionally desaturated) Poly Haven bark
+const WOODS = {
+  maple:  { name: 'Maple',  asset: 'white_maple_veneer', bark: 'trident_maple_bark', sap: 0xd8bc90, heart: 0xc6a274, inner: 0x8a7258, ringF: 24, ringC: 0.20, heartR: 0.6, rays: 0.0, fib: 0.8,
+            barkTint: [1.7, 1.66, 1.62], barkSat: 0.3, barkN: 1.5, barkCon: 1.9, barkTiles: 5, barkT: 0.014, chip: 0xead8b2, dust: 0xf4e7cc, pitch: 1.00 },
+  oak:    { name: 'Oak',    asset: 'oak_veneer_01',      bark: 'bark_brown_02',      sap: 0xbf9a6a, heart: 0xa0723f, inner: 0x7a5a3c, ringF: 15, ringC: 0.40, heartR: 0.9, rays: 1.0, fib: 1.2,
+            barkTint: [1.2, 1.04, 0.92], barkSat: 0.55, barkN: 1.5, barkCon: 1.45, barkTiles: 3, barkT: 0.02, chip: 0xd0a874, dust: 0xeedcbc, pitch: 0.90 },
+  cherry: { name: 'Cherry', asset: 'cherry_veneer',      bark: 'sakura_bark',        sap: 0xcc9a7a, heart: 0x8e4c30, inner: 0x7a4c36, ringF: 20, ringC: 0.24, heartR: 0.92, rays: 0.0, fib: 0.9,
+            barkTint: [0.92, 0.5, 0.38], barkSat: 0.6, barkN: 1.2, barkCon: 1.6, barkRot: 1, lent: 0.5, barkTiles: 4, barkT: 0.013, chip: 0xdca07a, dust: 0xf1dcc6, pitch: 0.94 },
+  cedar:  { name: 'Cedar',  asset: 'sapele_veneer',      bark: 'japanese_cedar_bark', sap: 0xd99a60, heart: 0xc0551c, inner: 0x84492c, ringF: 13, ringC: 0.42, heartR: 0.955, rays: 0.0, fib: 1.1,
+            barkTint: [1.75, 1.15, 0.9], barkSat: 1.0, barkN: 1.4, barkCon: 1.9, barkTiles: 4, barkT: 0.017, chip: 0xe39c64, dust: 0xf2d9bf, pitch: 0.96 },
+};
+// tool shapes (world units; the log is ~1.24 wide). depth = one pass; repeated passes / holding still go deeper
+const TOOLS = {
+  knife:  { name: 'Knife',  kind: 'knife',  blade: 'knife',  depth: 0.028, angle: 0.62, r: 0.03,  reach: 0.045,  hmax: 0.03,  step: 0.010 },
+  gouge:  { name: 'Gouge',  kind: 'gouge',  blade: 'gouge',  depth: 0.02, r: 0.06,                 reach: 0.065,  hmax: 0.04,  step: 0.012 },
+  chisel: { name: 'Chisel', kind: 'chisel', blade: 'chisel', depth: 0.013, w: 0.05, rr: 0.006, r: 0.05, reach: 0.055, hmax: 0.03, step: 0.014 },
+};
+const CARVE_SAMPLE_URLS = [];   // synthesis is the path; to audition a recording, list e.g. 'sounds/carve.wav' here
+const ZOOM_MIN = 0.4, ZOOM_MAX = 1.3;
+
+/* =============================================================================
+   AUDIO — soft, airy brush only. Each cut is one swept band-passed noise brush with a gentle
+   swell and fade and slight random variation. UI buttons: a very soft, short brush-tap.
+   All synthesised; no samples, no hard transients.
+   ============================================================================= */
+function makeNoise(ctx) {
+  const len = ctx.sampleRate * 3, buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
+  let b0 = 0, b1 = 0, b2 = 0;                        // gentle pink-ish noise
+  for (let i = 0; i < len; i++) { const w = Math.random() * 2 - 1; b0 = 0.99765 * b0 + w * 0.0990460; b1 = 0.96300 * b1 + w * 0.2965164; b2 = 0.57000 * b2 + w * 1.0526913; d[i] = (b0 + b1 + b2 + w * 0.1848) * 0.2; }
+  return buf;
+}
+function buildChain(ctx) {
+  const master = ctx.createGain(); master.gain.value = 0.9;
+  const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 7200; lp.Q.value = 0.4;
+  const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -18; comp.knee.value = 20; comp.ratio.value = 2.5; comp.attack.value = 0.012; comp.release.value = 0.25;
+  master.connect(lp); lp.connect(comp); comp.connect(ctx.destination);
+  // light, short room
+  const irLen = Math.floor(ctx.sampleRate * 0.6), ir = ctx.createBuffer(2, irLen, ctx.sampleRate);
+  for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); let lpv = 0; for (let i = 0; i < irLen; i++) { lpv += ((Math.random() * 2 - 1) - lpv) * 0.22; d[i] = lpv * Math.pow(1 - i / irLen, 3.4); } }
+  const conv = ctx.createConvolver(); conv.buffer = ir;
+  const send = ctx.createGain(); send.gain.value = 0.11;
+  send.connect(conv); conv.connect(master);
+  return { input: master, send };
+}
+const rnd = (a, b) => a + Math.random() * (b - a);
+function env(g, t, peak, attack, decay) {
+  g.gain.value = 0;
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.linearRampToValueAtTime(peak, t + attack);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + attack + decay);
+}
+function panner(ctx, v) { if (!ctx.createStereoPanner) return null; const p = ctx.createStereoPanner(); p.pan.value = v; return p; }
+// Carve sound: one soft, airy brush (swept band-passed noise) with a gentle swell and fade.
+// Length, filter sweep, level and stereo position vary slightly on every cut so repeats don't sound identical.
+function synthBrush(ctx, chain, noise, t, o = {}) {
+  const vol = (o.vol || 1) * rnd(0.82, 1.12), out = chain.input;
+  const dur = rnd(0.20, 0.34), fa = rnd(1500, 2400), fb = fa * rnd(0.62, 1.5);
+  const ns = ctx.createBufferSource(); ns.buffer = noise;
+  const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 0.75; bp.frequency.setValueAtTime(fa, t); bp.frequency.exponentialRampToValueAtTime(fb, t + dur);
+  const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 500;
+  const lpb = ctx.createBiquadFilter(); lpb.type = 'lowpass'; lpb.frequency.value = 5000; lpb.Q.value = 0.3;
+  const g = ctx.createGain(); g.gain.value = 0; g.gain.setValueAtTime(0.0001, t);
+  g.gain.linearRampToValueAtTime(0.15 * vol, t + dur * rnd(0.35, 0.48));
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  ns.connect(bp); bp.connect(hp); hp.connect(lpb); lpb.connect(g);
+  const pn = panner(ctx, rnd(-0.25, 0.25)); if (pn) { g.connect(pn); pn.connect(out); pn.connect(chain.send); } else { g.connect(out); g.connect(chain.send); }
+  ns.start(t, Math.random() * 2.2); ns.stop(t + dur + 0.05);
+  // a faint, airy body under the sweep
+  const ps = ctx.createBufferSource(); ps.buffer = noise; const pb = ctx.createBiquadFilter(); pb.type = 'bandpass'; pb.frequency.value = rnd(900, 1300); pb.Q.value = 0.6;
+  const pg = ctx.createGain(); pg.gain.value = 0; pg.gain.setValueAtTime(0.0001, t); pg.gain.linearRampToValueAtTime(0.035 * vol, t + dur * 0.4); pg.gain.exponentialRampToValueAtTime(0.0001, t + dur * 1.1);
+  ps.connect(pb); pb.connect(pg); pg.connect(out); ps.start(t, Math.random() * 2.2); ps.stop(t + dur * 1.15 + 0.05);
+}
+// UI press: a very soft, short brush-tap in the same palette
+function synthPress(ctx, chain, noise, t, o = {}) {
+  const vol = (o.vol || 1) * rnd(0.88, 1.08), out = chain.input, dur = rnd(0.07, 0.10);
+  const ns = ctx.createBufferSource(); ns.buffer = noise;
+  const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 0.8; bp.frequency.setValueAtTime(rnd(1700, 2200), t); bp.frequency.exponentialRampToValueAtTime(rnd(1100, 1500), t + dur);
+  const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 600;
+  const g = ctx.createGain(); g.gain.value = 0; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.055 * vol, t + dur * 0.32); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  ns.connect(bp); bp.connect(hp); hp.connect(g); g.connect(out); g.connect(chain.send);
+  ns.start(t, Math.random() * 2); ns.stop(t + dur + 0.05);
+}
+
+const Sfx = {
+  ctx: null, chain: null, noise: null, muted: false, sample: null, lastCarve: 0, rotGain: null,
+  init() {
+    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+    this.ctx = new AC(); this.chain = buildChain(this.ctx); this.noise = makeNoise(this.ctx);
+    const src = this.ctx.createBufferSource(); src.buffer = this.noise; src.loop = true;   // very soft palm-on-wood friction while turning
+    const lp = this.ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 260;
+    this.rotGain = this.ctx.createGain(); this.rotGain.gain.value = 0;
+    src.connect(lp); lp.connect(this.rotGain); this.rotGain.connect(this.chain.input); src.start();
+    if (CARVE_SAMPLE_URLS.length) this.loadSample();
+  },
+  async loadSample() {
+    for (const url of CARVE_SAMPLE_URLS) {
+      try { const r = await fetch(url); if (!r.ok) continue; this.sample = await this.ctx.decodeAudioData(await r.arrayBuffer()); return; } catch (e) { /* keep synthesis */ }
+    }
+  },
+  carve(woodPitch = 1, vol = 1, dir = 0) {
+    if (!this.ctx || this.muted) return;
+    const now = this.ctx.currentTime; if (now - this.lastCarve < 0.13) return; this.lastCarve = now;
+    if (this.sample) return this.playSample(woodPitch, vol, now);
+    synthBrush(this.ctx, this.chain, this.noise, now + 0.005, { vol });
+  },
+  playSample(pitch, vol, t) {
+    const b = this.sample, rate = rnd(0.95, 1.05), slice = Math.min(b.duration, rnd(0.22, 0.4)), off = b.duration > slice ? Math.random() * (b.duration - slice) : 0;
+    const s = this.ctx.createBufferSource(); s.buffer = b; s.playbackRate.value = rate;
+    const g = this.ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.5 * vol, t + 0.02); g.gain.setValueAtTime(0.5 * vol, t + slice / rate - 0.06); g.gain.linearRampToValueAtTime(0.0001, t + slice / rate);
+    s.connect(g); g.connect(this.chain.input); g.connect(this.chain.send); s.start(t, off, slice);
+  },
+  press() { if (!this.ctx || this.muted) return; synthPress(this.ctx, this.chain, this.noise, this.ctx.currentTime + 0.003); },
+  rotate(speed) { if (!this.rotGain || this.muted) return; this.rotGain.gain.setTargetAtTime(Math.min(0.03, speed * 0.008), this.ctx.currentTime, 0.1); },
+  setMuted(m) { this.muted = m; if (this.rotGain && m) this.rotGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.05); },
+  // offline renders used by the test-suite / the preview
+  async renderOffline(kind) {
+    const sr = 44100, ctx = new OfflineAudioContext(1, sr, sr), chain = buildChain(ctx), noise = makeNoise(ctx);
+    if (kind === 'press') synthPress(ctx, chain, noise, 0.02, {}); else synthBrush(ctx, chain, noise, 0.02, {});
+    const b = await ctx.startRendering(); return Array.from(b.getChannelData(0));
+  },
+  async renderPreview(seconds = 10) {
+    const sr = 44100, ctx = new OfflineAudioContext(2, sr * seconds, sr), chain = buildChain(ctx), noise = makeNoise(ctx);
+    // strokes of brushes; each brush is at least 0.15 s after the previous (the in-game rate limit is 0.13 s), with quiet gaps between strokes; a soft button tap before each stroke
+    let t = 0.9;
+    const strokes = [[7, 0.19], [8, 0.17], [7, 0.2], [6, 0.18]];
+    for (const [n, gap] of strokes) {
+      synthPress(ctx, chain, noise, t - 0.45, {});
+      for (let i = 0; i < n && t < seconds - 0.5; i++) { synthBrush(ctx, chain, noise, t, { vol: 0.85 + 0.2 * Math.random() }); t += Math.max(0.17, gap * rnd(0.9, 1.2)); }
+      t += rnd(0.8, 1.2);
+    }
+    const b = await ctx.startRendering(); return [Array.from(b.getChannelData(0)), Array.from(b.getChannelData(1))];
+  },
+};
+
+/* =============================================================================
+   RENDERER, SCENE, LIGHTS
+   ============================================================================= */
+const canvas = document.getElementById('gl');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.setClearColor(0x000000, 0);
+const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 40);
+const LOOK = new THREE.Vector3(0, -0.06, 0);
+
+const key = new THREE.DirectionalLight(0xfff1dc, 2.6); key.position.set(-3.4, 2.6, 2.0); key.castShadow = true;
+key.shadow.mapSize.set(1024, 1024); key.shadow.radius = 5; key.shadow.bias = -0.0004; key.shadow.normalBias = 0.02;
+Object.assign(key.shadow.camera, { left: -2, right: 2, top: 2, bottom: -2, near: 0.5, far: 12 });
+scene.add(key);
+const rim = new THREE.DirectionalLight(0xe6f6dc, 0.9); rim.position.set(3, 1.6, -3); scene.add(rim);
+const hemi = new THREE.HemisphereLight(0xffffff, 0xb6dca4, 0.3); scene.add(hemi);
+scene.environmentIntensity = 0.5;
+new RGBELoader().load('env/studio_small_03_1k.hdr', (hdr) => {
+  const pm = new THREE.PMREMGenerator(renderer);
+  scene.environment = pm.fromEquirectangular(hdr).texture; hdr.dispose(); pm.dispose();
+}, undefined, (e) => console.warn('HDRI failed', e));
+
+// soft contact shadow on the "table" under the log
+{
+  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
+  const gr = g.createRadialGradient(128, 128, 8, 128, 128, 126); gr.addColorStop(0, 'rgba(52,84,48,0.42)'); gr.addColorStop(0.5, 'rgba(52,84,48,0.2)'); gr.addColorStop(1, 'rgba(52,84,48,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 256, 256);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const blob = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 3.4), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false }));
+  blob.rotation.x = -Math.PI / 2; blob.position.y = -1.22; blob.renderOrder = -1; scene.add(blob);
+}
+
+/* =============================================================================
+   TEXTURES
+   ============================================================================= */
+const texLoader = new THREE.TextureLoader();
+function ph(data, size = 1) { const t = new THREE.DataTexture(new Uint8Array(data), 1, 1); t.needsUpdate = true; return t; }
+const PH_WHITE = ph([200, 190, 170, 255]), PH_NORM = ph([128, 128, 255, 255]), PH_RA = ph([255, 200, 0, 255]);
+function loadTex(url, srgb) {
+  return new Promise((res, rej) => texLoader.load(url, (t) => {
+    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = maxAniso; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; res(t);
+  }, undefined, (e) => rej(new Error('texture failed: ' + url))));
+}
+const texCache = {};
+function loadSet(asset) {
+  if (!texCache[asset]) {
+    const p = `textures/${TEX_Q}/${asset}`;
+    texCache[asset] = Promise.all([loadTex(p + '_diff.jpg', true), loadTex(p + '_nor_gl.jpg', false), loadTex(p + '_ra.jpg', false)]).then(([d, n, ra]) => ({ d, n, ra }));
+  }
+  return texCache[asset];
+}
+
+/* =============================================================================
+   THE LOG — a signed-distance voxel grid (negative = wood). Carving subtracts
+   tool shapes from the field; dirty chunks are re-meshed (surface nets) in Web
+   Workers and drawn as one mesh per chunk. Undo stores sparse per-chunk diffs.
+   ============================================================================= */
+const LOG = { R0: 0.62, HL: 0.975, TAPER: 0.035, FILLET: 0.03 };
+LOG.C = 2 * Math.PI * LOG.R0; LOG.LEN = 2 * LOG.HL;
+function radiusAt(th, y) {
+  const t = y / LOG.HL;
+  const n = 0.5 * Math.sin(2 * th + 0.7 + 0.9 * t) + 0.32 * Math.sin(3 * th + 2.1 - 1.3 * t) + 0.18 * Math.sin(5 * th + 4.0 + 2.0 * t);
+  return LOG.R0 * (1 + LOG.TAPER * t + 0.03 * n) + 0.011 * Math.sin(3.4 * y + th + 0.5);
+}
+const VOXH = { hi: 0.0095, mid: 0.011, lo: 0.0135 }[params.get('vox') || (IS_TOUCH ? 'mid' : 'mid')] || 0.011;
+const CS = 32, VPAD = 5;
+const V = (() => {
+  const h = VOXH, ext = [1.405, 2.11, 1.405];
+  const NX = Math.ceil(ext[0] / h), NY = Math.ceil(ext[1] / h), NZ = Math.ceil(ext[2] / h);
+  const CX = Math.ceil(NX / CS), CY = Math.ceil(NY / CS), CZ = Math.ceil(NZ / CS);
+  return { h, NX, NY, NZ, CX, CY, CZ, NCH: CX * CY * CZ, x0: -NX * h / 2, y0: -NY * h / 2, z0: -NZ * h / 2, B: 4 * h, F: new Float32Array(NX * NY * NZ) };
+})();
+const SMOOTHK = V.h * 0.45;
+function initField() {
+  const { NX, NY, NZ, h, x0, y0, z0, B, F } = V, Fi = LOG.FILLET;
+  const Rmin = LOG.R0 * (1 - LOG.TAPER - 0.03) - 0.011, Rmax = LOG.R0 * (1 + LOG.TAPER + 0.03) + 0.011;
+  for (let z = 0; z < NZ; z++) for (let x = 0; x < NX; x++) {
+    const px = x0 + x * h, pz = z0 + z * h, r = Math.hypot(px, pz), th = Math.atan2(pz, px);
+    const band = r > Rmin - B - Fi && r < Rmax + B;
+    for (let y = 0; y < NY; y++) {
+      const py = y0 + y * h, dc = Math.abs(py) - LOG.HL;
+      const ds = band ? r - radiusAt(th, py) : (r <= Rmin - B - Fi ? -1 : 1);
+      const a = ds + Fi, b = dc + Fi;
+      let d = Math.hypot(Math.max(a, 0), Math.max(b, 0)) + Math.min(Math.max(a, b), 0) - Fi;
+      F[x + NX * (y + NY * z)] = d > B ? B : d < -B ? -B : d;
+    }
+  }
+}
+const cellIndex = (x, y, z) => x + V.NX * (y + V.NY * z);
+const chunkOf = (x, y, z) => ((x / CS) | 0) + V.CX * (((y / CS) | 0) + V.CY * ((z / CS) | 0));
+function chunkCoords(ci) { const cx = ci % V.CX, cy = ((ci / V.CX) | 0) % V.CY, cz = (ci / (V.CX * V.CY)) | 0; return [cx * CS, cy * CS, cz * CS]; }
+// snapshot / diff helpers (chunk-local index = lx + CS*(ly + CS*lz))
+function chunkCopy(ci) {
+  const [x0, y0, z0] = chunkCoords(ci), out = new Float32Array(CS * CS * CS).fill(V.B);
+  for (let lz = 0; lz < CS; lz++) { const z = z0 + lz; if (z >= V.NZ) break;
+    for (let ly = 0; ly < CS; ly++) { const y = y0 + ly; if (y >= V.NY) break;
+      const base = cellIndex(x0, y, z), o = CS * (ly + CS * lz), n = Math.min(CS, V.NX - x0);
+      for (let lx = 0; lx < n; lx++) out[o + lx] = V.F[base + lx]; } }
+  return out;
+}
+function localToGlobal(ci, li) { const [x0, y0, z0] = chunkCoords(ci); const lx = li % CS, ly = ((li / CS) | 0) % CS, lz = (li / (CS * CS)) | 0; return cellIndex(x0 + lx, y0 + ly, z0 + lz); }
+
+/* ---- meshing: workers + one Mesh per chunk ---- */
+const logGroup = new THREE.Group(); scene.add(logGroup);
+const chunkMesh = new Array(V.NCH).fill(null), chunkVer = new Int32Array(V.NCH), chunkBusy = new Uint8Array(V.NCH), chunkDirty = new Uint8Array(V.NCH);
+const PERF = { meshMs: [], initMs: 0, firstMeshMs: 0, stampMs: [], tris: 0, jobs: 0 };
+const WORKERS = Array.from({ length: Math.min(4, Math.max(2, (navigator.hardwareConcurrency || 4) - 1)) }, () => { const w = new Worker('js/vox_mesher.js'); w.busy = 0; w.onmessage = onMeshed; w.onerror = (e) => console.error('mesher', e.message); return w; });
+let pendingJobs = 0, firstMeshT0 = 0, firstMeshDone = false;
+function markDirtyBox(x0, y0, z0, x1, y1, z1) {   // cell range (inclusive) changed -> chunks whose padded block sees it
+  const cx0 = Math.max(0, Math.floor((x0 - VPAD) / CS)), cx1 = Math.min(V.CX - 1, Math.floor((x1 + VPAD) / CS));
+  const cy0 = Math.max(0, Math.floor((y0 - VPAD) / CS)), cy1 = Math.min(V.CY - 1, Math.floor((y1 + VPAD) / CS));
+  const cz0 = Math.max(0, Math.floor((z0 - VPAD) / CS)), cz1 = Math.min(V.CZ - 1, Math.floor((z1 + VPAD) / CS));
+  for (let cz = cz0; cz <= cz1; cz++) for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++) chunkDirty[cx + V.CX * (cy + V.CY * cz)] = 1;
+}
+function chunkHasSurface(ci) {
+  const [x0, y0, z0] = chunkCoords(ci); let neg = false, pos = false;
+  for (let z = Math.max(0, z0 - 1); z <= Math.min(V.NZ - 1, z0 + CS); z++) for (let y = Math.max(0, y0 - 1); y <= Math.min(V.NY - 1, y0 + CS); y++) {
+    const b = cellIndex(0, y, z); for (let x = Math.max(0, x0 - 1); x <= Math.min(V.NX - 1, x0 + CS); x++) { if (V.F[b + x] < 0) neg = true; else pos = true; if (neg && pos) return true; }
+  }
+  return false;
+}
+function buildBlock(ci) {
+  const [x0, y0, z0] = chunkCoords(ci), S = CS + 2 * VPAD, out = new Float32Array(S * S * S);
+  const { NX, NY, NZ, F, B } = V;
+  for (let lz = 0; lz < S; lz++) { const z = z0 - VPAD + lz;
+    for (let ly = 0; ly < S; ly++) { const y = y0 - VPAD + ly, o = S * (ly + S * lz);
+      if (z < 0 || z >= NZ || y < 0 || y >= NY) { out.fill(B, o, o + S); continue; }
+      const base = cellIndex(0, y, z);
+      for (let lx = 0; lx < S; lx++) { const x = x0 - VPAD + lx; out[o + lx] = x < 0 || x >= NX ? B : F[base + x]; } } }
+  return out;
+}
+function pumpMeshing() {
+  for (let ci = 0; ci < V.NCH; ci++) {
+    if (!chunkDirty[ci] || chunkBusy[ci]) continue;
+    const w = WORKERS.reduce((a, b) => (b.busy < a.busy ? b : a)); if (w.busy >= 3) break;
+    chunkDirty[ci] = 0;
+    if (!chunkHasSurface(ci)) { setChunkGeometry(ci, null); continue; }
+    const data = buildBlock(ci); chunkBusy[ci] = 1; w.busy++; pendingJobs++; PERF.jobs++;
+    w.postMessage({ ci, ver: ++chunkVer[ci], data, S: CS + 2 * VPAD, PAD: VPAD, CS, h: V.h, org: [V.x0, V.y0, V.z0], c0: chunkCoords(ci) }, [data.buffer]);
+    w.lastSent = performance.now();
+  }
+}
+function onMeshed(e) {
+  const m = e.data; this.busy--; pendingJobs--; chunkBusy[m.ci] = 0; PERF.meshMs.push(m.ms); if (PERF.meshMs.length > 400) PERF.meshMs.shift();
+  if (!m.idx.length) setChunkGeometry(m.ci, null);
+  else {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(m.pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(m.nor, 3)); g.setAttribute('aAO', new THREE.BufferAttribute(m.ao, 1));
+    g.setIndex(new THREE.BufferAttribute(m.idx, 1)); g.computeBoundingSphere(); setChunkGeometry(m.ci, g);
+  }
+  if (!firstMeshDone && pendingJobs === 0 && !chunkDirty.some((x) => x)) { firstMeshDone = true; PERF.firstMeshMs = performance.now() - firstMeshT0; }
+}
+function setChunkGeometry(ci, g) {
+  let mesh = chunkMesh[ci];
+  if (!g) { if (mesh) { mesh.geometry.dispose(); logGroup.remove(mesh); chunkMesh[ci] = null; } return; }
+  if (!mesh) { mesh = new THREE.Mesh(g, logMat); mesh.castShadow = true; mesh.receiveShadow = true; chunkMesh[ci] = mesh; logGroup.add(mesh); }
+  else { mesh.geometry.dispose(); mesh.geometry = g; }
+}
+function remeshAll() { chunkDirty.fill(1); firstMeshDone = false; firstMeshT0 = performance.now(); }
+function triCount() { let n = 0; for (const m of chunkMesh) if (m) n += m.geometry.index.count / 3; return n; }
+
+/* ---- sampling + ray marching (object space) ---- */
+let strokeSnap = null;                      // Map ci -> Float32Array (pre-stroke values) while a stroke is active
+function cellPre(x, y, z) {
+  if (strokeSnap) { const s = strokeSnap.get(chunkOf(x, y, z)); if (s) return s[(x % CS) + CS * ((y % CS) + CS * (z % CS))]; }
+  return V.F[cellIndex(x, y, z)];
+}
+function sampleField(px, py, pz, pre) {
+  const { h, NX, NY, NZ, B, F } = V;
+  const gx = (px - V.x0) / h, gy = (py - V.y0) / h, gz = (pz - V.z0) / h;
+  if (gx < 0 || gy < 0 || gz < 0 || gx >= NX - 1 || gy >= NY - 1 || gz >= NZ - 1) return B;
+  const x = gx | 0, y = gy | 0, z = gz | 0, fx = gx - x, fy = gy - y, fz = gz - z;
+  let c000, c100, c010, c110, c001, c101, c011, c111;
+  if (pre && strokeSnap && strokeSnap.size) {
+    c000 = cellPre(x, y, z); c100 = cellPre(x + 1, y, z); c010 = cellPre(x, y + 1, z); c110 = cellPre(x + 1, y + 1, z);
+    c001 = cellPre(x, y, z + 1); c101 = cellPre(x + 1, y, z + 1); c011 = cellPre(x, y + 1, z + 1); c111 = cellPre(x + 1, y + 1, z + 1);
+  } else {
+    const i = cellIndex(x, y, z), sy = NX, sz = NX * NY;
+    c000 = F[i]; c100 = F[i + 1]; c010 = F[i + sy]; c110 = F[i + sy + 1]; c001 = F[i + sz]; c101 = F[i + sz + 1]; c011 = F[i + sz + sy]; c111 = F[i + sz + sy + 1];
+  }
+  const a = c000 + (c100 - c000) * fx, b = c010 + (c110 - c010) * fx, c = c001 + (c101 - c001) * fx, d = c011 + (c111 - c011) * fx;
+  const ab = a + (b - a) * fy, cd = c + (d - c) * fy; return ab + (cd - ab) * fz;
+}
+function fieldNormal(p, pre, out) {
+  const e = V.h;
+  out.set(sampleField(p.x + e, p.y, p.z, pre) - sampleField(p.x - e, p.y, p.z, pre), sampleField(p.x, p.y + e, p.z, pre) - sampleField(p.x, p.y - e, p.z, pre), sampleField(p.x, p.y, p.z + e, pre) - sampleField(p.x, p.y, p.z - e, pre));
+  if (out.lengthSq() < 1e-12) out.set(0, 1, 0); return out.normalize();
+}
+function raymarch(o, d, pre) {
+  let t0 = 0, t1 = 1e9;
+  const lo = [V.x0, V.y0, V.z0], hi = [V.x0 + (V.NX - 1) * V.h, V.y0 + (V.NY - 1) * V.h, V.z0 + (V.NZ - 1) * V.h], O = [o.x, o.y, o.z], D = [d.x, d.y, d.z];
+  for (let k = 0; k < 3; k++) {
+    if (Math.abs(D[k]) < 1e-9) { if (O[k] < lo[k] || O[k] > hi[k]) return null; continue; }
+    let a = (lo[k] - O[k]) / D[k], b = (hi[k] - O[k]) / D[k]; if (a > b) [a, b] = [b, a]; t0 = Math.max(t0, a); t1 = Math.min(t1, b);
+  }
+  if (t1 <= t0) return null;
+  let t = t0 + 1e-5, prevT = t;
+  const at = (tt) => sampleField(O[0] + D[0] * tt, O[1] + D[1] * tt, O[2] + D[2] * tt, pre);
+  for (let it = 0; it < 700 && t <= t1; it++) {
+    const s = at(t);
+    if (s <= 0) { let a = prevT, b = t; for (let k = 0; k < 10; k++) { const m = (a + b) / 2; if (at(m) > 0) a = m; else b = m; } return (a + b) / 2; }
+    prevT = t; t += Math.max(s * 0.85, V.h * 0.2);
+  }
+  return null;
+}
+
+/* ---- carving: tool-shaped subtraction with a smooth max ---- */
+const strokeChanged = new Set();             // chunks touched during this stroke
+function smaxNeg(d, tool, k) {               // smooth max(d, -tool)
+  const b = -tool, hh = Math.max(k - Math.abs(d - b), 0) / k; return Math.max(d, b) + hh * hh * k * 0.25;
+}
+const _cA = new THREE.Vector3(), _cB = new THREE.Vector3(), _cN = new THREE.Vector3(), _cT = new THREE.Vector3(), _cBi = new THREE.Vector3(), _lastDir = new THREE.Vector3(1, 0, 0);
+function carveSegment(A, B, nA, nB, toolId, depthMul) {
+  const t0 = performance.now(), T = TOOLS[toolId], { h, NX, NY, NZ, F, B: BAND } = V;
+  _cN.copy(nA).add(nB).normalize();
+  _cT.copy(B).sub(A); let len = _cT.length();
+  if (len > 1e-6) _cT.divideScalar(len);
+  _cT.addScaledVector(_cN, -_cT.dot(_cN));
+  if (_cT.lengthSq() < 1e-8) { _cT.copy(_lastDir).addScaledVector(_cN, -_lastDir.dot(_cN)); if (_cT.lengthSq() < 1e-8) _cT.set(1, 0, 0).addScaledVector(_cN, -_cN.x); }
+  _cT.normalize(); _lastDir.copy(_cT); _cBi.crossVectors(_cN, _cT).normalize();
+  const D = T.depth * depthMul, reach = T.reach + D + h * 2, k = SMOOTHK;
+  const tanA = Math.tan(T.angle || 0.5), sinA = Math.sin(T.angle || 0.5);
+  const lx = Math.max(0, Math.floor((Math.min(A.x, B.x) - reach - V.x0) / h)), hx = Math.min(NX - 1, Math.ceil((Math.max(A.x, B.x) + reach - V.x0) / h));
+  const ly = Math.max(0, Math.floor((Math.min(A.y, B.y) - reach - V.y0) / h)), hy = Math.min(NY - 1, Math.ceil((Math.max(A.y, B.y) + reach - V.y0) / h));
+  const lz = Math.max(0, Math.floor((Math.min(A.z, B.z) - reach - V.z0) / h)), hz = Math.min(NZ - 1, Math.ceil((Math.max(A.z, B.z) + reach - V.z0) / h));
+  if (lx > hx || ly > hy || lz > hz) return 0;
+  const Ax = A.x, Ay = A.y, Az = A.z, tx = _cT.x, ty = _cT.y, tz = _cT.z, nx = _cN.x, ny = _cN.y, nz = _cN.z, bx = _cBi.x, by = _cBi.y, bz = _cBi.z;
+  const kind = T.kind, r = T.r, W = T.w || 0, rr = T.rr || 0.004, hmax = T.hmax;
+  let changed = 0;
+  for (let z = lz; z <= hz; z++) { const pz = V.z0 + z * h;
+    for (let y = ly; y <= hy; y++) { const py = V.y0 + y * h, rowBase = cellIndex(0, y, z);
+      for (let x = lx; x <= hx; x++) {
+        const px = V.x0 + x * h;
+        let vx = px - Ax, vy = py - Ay, vz = pz - Az;
+        const l = vx * tx + vy * ty + vz * tz, lc = l < 0 ? 0 : l > len ? len : l, le = l - lc;
+        vx -= tx * lc; vy -= ty * lc; vz -= tz * lc;
+        const a = vx * bx + vy * by + vz * bz, hh = vx * nx + vy * ny + vz * nz;
+        let sd;
+        if (kind === 'gouge') {           // rounded U-scoop: swept sphere sunk to depth D
+          const cx = vx + nx * (r - D), cy = vy + ny * (r - D), cz = vz + nz * (r - D);
+          sd = Math.sqrt(cx * cx + cy * cy + cz * cz) - r;
+        } else if (kind === 'knife') {    // thin V-cut, ramps in/out at the ends
+          sd = ((-D + Math.abs(a) / tanA) - hh) * sinA;
+          sd = Math.max(sd + Math.abs(le) * 0.9, Math.abs(a) - (D * tanA + 0.012));
+        } else {                          // chisel: flat wide cut with softly rounded corners
+          const qa = Math.abs(a) - W + rr, qh = -D - hh + rr;
+          sd = Math.hypot(Math.max(qa, 0), Math.max(qh, 0)) + Math.min(Math.max(qa, qh), 0) - rr + Math.abs(le) * 0.7;
+        }
+        sd = Math.max(sd, hh - hmax);
+        if (sd > k) continue;
+        const i = rowBase + x, old = F[i];
+        if (old >= BAND) continue;
+        let nv = smaxNeg(old, sd, k); if (nv > BAND) nv = BAND;
+        if (nv <= old + 1e-7) continue;
+        const ci = chunkOf(x, y, z);
+        if (strokeSnap && !strokeSnap.has(ci)) strokeSnap.set(ci, chunkCopy(ci));
+        strokeChanged.add(ci);
+        F[i] = nv; changed++;
+      }
+    }
+  }
+  if (changed) markDirtyBox(lx, ly, lz, hx, hy, hz);
+  PERF.stampMs.push(performance.now() - t0); if (PERF.stampMs.length > 400) PERF.stampMs.shift();
+  return changed;
+}
+
+/* =============================================================================
+   LOG MATERIAL — everything comes from the 3D object-space position:
+   a bark shell (slightly noisy thickness) measured from the original log surface,
+   wood inside with growth rings from the radial distance to the (wandering) pith,
+   heart/sapwood, fibres, rays; veneer textures add fine long-grain detail on
+   side-facing cuts (triplanar, grain along the log), procedural end grain on
+   end-facing cuts. Bark is matte; fresh wood has a soft sheen.
+   ============================================================================= */
+const U = {
+  uBD: { value: PH_WHITE }, uBN: { value: PH_NORM }, uBRA: { value: PH_RA },
+  uVD: { value: PH_WHITE }, uVN: { value: PH_NORM },
+  uDbg: { value: +(params.get('dbg') || 0) },
+  uHL: { value: LOG.HL }, uR0: { value: LOG.R0 }, uTaper: { value: LOG.TAPER },
+  uBarkT: { value: 0.026 }, uNb: { value: 3 }, uBSy: { value: 3 / LOG.C }, uVS: { value: 0.8 },
+  uRingF: { value: 21 }, uRingC: { value: 0.2 }, uHeartR: { value: 0.62 }, uRays: { value: 0 }, uBarkSat: { value: 1 }, uFib: { value: 1 }, uBNS: { value: 1.1 }, uBCon: { value: 1.4 }, uBDet: { value: 0.5 }, uBRot: { value: 0 }, uLent: { value: 0 },
+  uBT: { value: new THREE.Vector3(1, 1, 1) }, uSap: { value: new THREE.Color() }, uHeart: { value: new THREE.Color() }, uInner: { value: new THREE.Color() },
+};
+const logMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0, envMapIntensity: 0.8 });
+logMat.onBeforeCompile = (sh) => {
+  Object.assign(sh.uniforms, U);
+  sh.vertexShader = sh.vertexShader
+    .replace('#include <common>', `#include <common>
+      attribute float aAO; varying vec3 vOP; varying vec3 vON; varying vec3 vNx; varying vec3 vNy; varying vec3 vNz; varying float vAO;`)
+    .replace('#include <begin_vertex>', `#include <begin_vertex>
+      vOP = position; vON = normal; vAO = aAO;
+      vNx = normalMatrix * vec3(1.0,0.0,0.0); vNy = normalMatrix * vec3(0.0,1.0,0.0); vNz = normalMatrix * vec3(0.0,0.0,1.0);`);
+  sh.fragmentShader = sh.fragmentShader
+    .replace('#include <common>', `#include <common>
+      uniform sampler2D uBD, uBN, uBRA, uVD, uVN;
+      uniform float uDbg, uHL, uR0, uTaper, uBarkT, uNb, uBSy, uVS, uRingF, uRingC, uHeartR, uRays, uBarkSat, uFib, uBNS, uBCon, uBDet, uBRot, uLent;
+      uniform vec3 uBT, uSap, uHeart, uInner;
+      varying vec3 vOP; varying vec3 vON; varying vec3 vNx; varying vec3 vNy; varying vec3 vNz; varying float vAO;
+      float hash21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+      float hash31(vec3 p){ p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
+      float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(hash21(i), hash21(i + vec2(1.0,0.0)), f.x), mix(hash21(i + vec2(0.0,1.0)), hash21(i + vec2(1.0,1.0)), f.x), f.y); }
+      float vnoise3(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+        float a = mix(mix(hash31(i), hash31(i + vec3(1,0,0)), f.x), mix(hash31(i + vec3(0,1,0)), hash31(i + vec3(1,1,0)), f.x), f.y);
+        float b = mix(mix(hash31(i + vec3(0,0,1)), hash31(i + vec3(1,0,1)), f.x), mix(hash31(i + vec3(0,1,1)), hash31(i + vec3(1,1,1)), f.x), f.y);
+        return mix(a, b, f.z); }
+      float fbm3(vec3 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 3; i++) { s += a * vnoise3(p); p = p * 2.03 + 17.1; a *= 0.5; } return s; }
+      float radiusAt(float th, float y){ float t = y / uHL;
+        float n = 0.5 * sin(2.0 * th + 0.7 + 0.9 * t) + 0.32 * sin(3.0 * th + 2.1 - 1.3 * t) + 0.18 * sin(5.0 * th + 4.0 + 2.0 * t);
+        return uR0 * (1.0 + uTaper * t + 0.03 * n) + 0.011 * sin(3.4 * y + th + 0.5); }
+      vec2 pith(float y){ return vec2(0.045 + 0.014 * sin(y * 1.3 + 0.4), -0.03 + 0.012 * cos(y * 1.1 + 1.0)); }
+      float ringCoord(vec3 P){ vec2 d = P.xz - pith(P.y); d.y *= 1.06;
+        return length(d) + 0.034 * (fbm3(vec3(P.x * 2.3, P.y * 0.32, P.z * 2.3)) - 0.5) + 0.007 * (vnoise3(P * vec3(9.0, 1.2, 9.0)) - 0.5); }
+      float ringLate(float w){ float t = w * uRingF, ft = fract(t); return pow(ft, 1.7) * (1.0 - smoothstep(0.9, 1.0, ft)); }
+      vec3 bumpN(vec3 N, vec3 P, float H){ vec3 sx = dFdx(P), sy = dFdy(P); vec3 R1 = cross(sy, N), R2 = cross(N, sx); float det = dot(sx, R1);
+        vec3 g = sign(det) * (dFdx(H) * R1 + dFdy(H) * R2); return normalize(abs(det) * N - g); }`)
+    .replace('#include <map_fragment>', `
+      vec3 P = vOP; vec3 Nf = normalize(vON);
+      float r = length(P.xz), th = atan(P.z, P.x);
+      float Rs = radiusAt(th, P.y);
+      float depthIn = Rs - r;                                             // how far inside the original bark surface
+      float bt = uBarkT * (0.75 + 0.5 * vnoise(vec2(th * 5.0, P.y * 3.0)) + 0.3 * (vnoise(vec2(th * 40.0, P.y * 9.0)) - 0.5));
+      float barkMix = 1.0 - smoothstep(bt - 0.0025, bt + 0.0015, depthIn);
+      float outer = (1.0 - smoothstep(0.004, 0.009, depthIn)) * (1.0 - smoothstep(0.012, 0.02, abs(P.y) - uHL + 0.03 + 0.012));
+      outer *= smoothstep(0.55, 0.8, length(Nf.xz));                    // facing outwards like the original side
+      float onEnd = (1.0 - smoothstep(0.002, 0.007, uHL - abs(P.y))) * smoothstep(0.85, 0.97, abs(Nf.y));   // original sawn end faces
+      vec3 wts = pow(abs(Nf), vec3(4.0)); wts /= (wts.x + wts.y + wts.z);
+      // ---- bark (outer surface): cylindrical projection with analytic derivatives (no seam)
+      vec3 dpx = dFdx(P), dpy = dFdy(P); float r2 = max(dot(P.xz, P.xz), 1e-4);
+      float k2 = uNb / 6.2831853;
+      vec2 bUV = vec2(th * k2, P.y * uBSy);
+      vec2 gX = vec2((P.x * dpx.z - P.z * dpx.x) / r2 * k2, dpx.y * uBSy), gY = vec2((P.x * dpy.z - P.z * dpy.x) / r2 * k2, dpy.y * uBSy);
+      if (uBRot > 0.5) { bUV = bUV.yx; gX = gX.yx; gY = gY.yx; }
+      vec3 bTex = textureGrad(uBD, bUV, gX, gY).rgb; vec4 bRA = textureGrad(uBRA, bUV, gX, gY);
+      vec2 bUV2 = bUV * 3.7 + vec2(0.31, 0.57); vec2 gX2 = gX * 3.7, gY2 = gY * 3.7;
+      vec3 bTex2 = textureGrad(uBD, bUV2, gX2, gY2).rgb; vec3 bn2 = textureGrad(uBN, bUV2, gX2, gY2).xyz * 2.0 - 1.0;
+      float bl = dot(bTex, vec3(0.3, 0.59, 0.11)); float bl2 = dot(bTex2, vec3(0.3, 0.59, 0.11));
+      bTex = mix(vec3(bl), bTex, uBarkSat) * uBT;
+      vec3 bMean = textureLod(uBD, vec2(0.5), 10.0).rgb; bMean = mix(vec3(dot(bMean, vec3(0.3,0.59,0.11))), bMean, uBarkSat) * uBT;
+      float blm = dot(textureLod(uBD, vec2(0.5), 10.0).rgb, vec3(0.3, 0.59, 0.11));
+      bTex = max(bMean + (bTex - bMean) * uBCon, 0.0) * (1.0 + uBDet * (bl2 / max(blm, 0.03) - 1.0) * 0.5);
+      // bark cross-section (where a cut goes through the bark): dark corky outer, lighter fibrous inner bark
+      float fibB = vnoise(vec2(th * 160.0, depthIn * 900.0)) - 0.5;
+      vec3 barkSec = mix(bMean * 0.78, uInner, smoothstep(bt * 0.35, bt * 0.95, depthIn)) * (1.0 + 0.25 * fibB);
+      float lent = smoothstep(0.80, 0.93, vnoise(vec2(th * 11.0, P.y * 85.0))) * uLent;
+      bTex = mix(bTex, bTex * vec3(1.35, 1.22, 1.12) + 0.03, lent);
+      vec3 barkC = mix(barkSec, bTex, outer);
+      // ---- wood
+      float w = ringCoord(P); float u = w / max(Rs, 0.3);
+      float cell = floor(w * uRingF); float ringVar = hash21(vec2(cell, 3.1)); float late = ringLate(w);
+      float heart = 1.0 - smoothstep(uHeartR - 0.035, uHeartR + 0.025, u + 0.03 * (vnoise(vec2(th * 3.0, P.y * 2.0)) - 0.5));
+      vec3 base = mix(uSap, uHeart, heart);
+      base *= 1.0 - uRingC * (0.55 + 0.9 * ringVar) * late;
+      base *= 1.0 - 0.06 * (1.0 - smoothstep(0.0, 0.045, w));             // pith
+      float fib = vnoise3(vec3(P.x * 140.0, P.y * 2.5, P.z * 140.0)) - 0.5;
+      vec2 dd = P.xz - pith(P.y); float ang = atan(dd.y, dd.x);
+      float ray = (hash21(vec2(floor(ang * 90.0), floor(w * 7.0))) - 0.5) * uRays;
+      // long-grain veneer detail on side-facing surfaces (X / Z projections, grain along the log)
+      vec2 uvX = vec2(P.z, P.y) * uVS, uvZ = vec2(P.x, P.y) * uVS;
+      vec3 cX = texture2D(uVD, uvX).rgb, cZ = texture2D(uVD, uvZ + 0.37).rgb;
+      float sw = wts.x + wts.z; vec3 ven = (cX * wts.x + cZ * wts.z) / max(sw, 1e-4);
+      float lumV = dot(ven, vec3(0.3, 0.59, 0.11)), lumM = max(dot(textureLod(uVD, vec2(0.5), 10.0).rgb, vec3(0.3, 0.59, 0.11)), 0.05);
+      float detail = clamp(1.0 + 1.3 * (lumV / lumM - 1.0), 0.55, 1.5);
+      vec3 sideCol = base * mix(1.0, detail, 0.8) * (1.0 + 0.06 * fib * uFib) * (1.0 + 0.10 * ray * (1.0 - wts.y));
+      float pore = vnoise(dd * 420.0);
+      vec3 endCol = base * (1.0 + 0.10 * fib * uFib + 0.16 * ray) * (1.0 - 0.10 * smoothstep(0.55, 0.85, pore) * (0.4 + late));
+      vec3 woodC = mix(sideCol, endCol, wts.y);
+      // the old sawn ends are a touch darker / duller than fresh cuts
+      float saw = 0.5 + 0.5 * sin(dot(P.xz, vec2(0.94, 0.34)) * 230.0 + fbm3(vec3(P.xz * 3.0, 0.0)) * 7.0);
+      woodC = mix(woodC, mix(woodC, vec3(dot(woodC, vec3(0.3,0.59,0.11))), 0.15) * (0.9 + 0.04 * saw), onEnd);
+      // cambium line between wood and bark
+      float camb = smoothstep(bt - 0.0035, bt - 0.001, depthIn) * (1.0 - smoothstep(bt + 0.0005, bt + 0.004, depthIn));
+      woodC *= 1.0 - 0.18 * camb * (1.0 - outer);
+      vec3 col = mix(woodC, barkC, barkMix);
+      // ---- detail normals
+      vec3 tnX = texture2D(uVN, uvX).xyz * 2.0 - 1.0, tnZ = texture2D(uVN, uvZ + 0.37).xyz * 2.0 - 1.0;
+      vec3 venPert = (vec3(0.0, tnX.y, tnX.x) * wts.x + vec3(tnZ.x, tnZ.y, 0.0) * wts.z) * 0.55;
+      vec3 Tt = normalize(vec3(-P.z, 0.0, P.x)), Bt = vec3(0.0, 1.0, 0.0);
+      vec3 bn = textureGrad(uBN, bUV, gX, gY).xyz * 2.0 - 1.0; bn.xy += bn2.xy * uBDet; if (uBRot > 0.5) bn.xy = bn.yx; vec3 barkPert = (Tt * bn.x + Bt * bn.y) * uBNS;
+      vec3 nObj = normalize(Nf + mix(venPert, barkPert * outer, barkMix));
+      float Hh = (late * 0.0028 * (0.4 + 0.6 * wts.y) + fib * 0.0004 * uFib + saw * 0.0006 * onEnd) * (1.0 - barkMix) + fibB * 0.0012 * barkMix * (1.0 - outer);
+      nObj = bumpN(nObj, P, Hh);
+      float cAO = vAO * mix(1.0, mix(1.0, bRA.r, 0.85), barkMix * outer);
+      float cRough = mix(mix(0.58 + 0.12 * (1.0 - detail) + 0.1 * wts.y, 0.78, onEnd), 1.0, barkMix);
+      float cSpec = mix(mix(0.7, 0.45, onEnd), 0.08, barkMix);
+      diffuseColor.rgb = col;`)
+    .replace('#include <roughnessmap_fragment>', `float roughnessFactor = clamp(cRough, 0.18, 1.0);`)
+    .replace('#include <normal_fragment_maps>', `normal = normalize(vNx * nObj.x + vNy * nObj.y + vNz * nObj.z);`)
+    .replace('#include <opaque_fragment>', `#include <opaque_fragment>
+      if (uDbg > 0.5 && uDbg < 1.5) gl_FragColor = vec4(nObj * 0.5 + 0.5, 1.0);
+      if (uDbg > 1.5 && uDbg < 2.5) gl_FragColor = vec4(vec3(vAO), 1.0);
+      if (uDbg > 2.5) gl_FragColor = vec4(barkMix, outer, onEnd, 1.0);`)
+    .replace('#include <aomap_fragment>', `
+      reflectedLight.directSpecular *= cSpec;
+      reflectedLight.indirectSpecular *= cSpec;
+      reflectedLight.indirectDiffuse *= cAO;
+      reflectedLight.directDiffuse *= mix(1.0, cAO, 0.55);
+      #if defined( USE_ENVMAP ) && defined( STANDARD )
+        float dotNV = saturate( dot( geometryNormal, geometryViewDir ) );
+        reflectedLight.indirectSpecular *= computeSpecularOcclusion( dotNV, cAO, material.roughness );
+      #endif`);
+};
+logMat.customProgramCacheKey = () => 'wood-vox-v1';
+
+const ball = logGroup;                                     // the carved log (all chunk meshes)
+const ballQ = ball.quaternion, targetQ = new THREE.Quaternion();
+ballQ.setFromEuler(new THREE.Euler(0.62, 0.25, -0.5, 'XYZ')); targetQ.copy(ballQ);
+
+/* =============================================================================
+   WOOD SWITCHING — each wood has its own bark; carves stay (they live in the grid)
+   ============================================================================= */
+let currentWood = 'maple';
+async function setWood(id) {
+  const w = WOODS[id]; currentWood = id;
+  document.querySelectorAll('#woods .tag').forEach((b) => b.classList.toggle('active', b.dataset.wood === id));
+  const [ven, bark] = await Promise.all([loadSet(w.asset), loadSet(w.bark)]); if (currentWood !== id) return;
+  U.uVD.value = ven.d; U.uVN.value = ven.n;
+  U.uBD.value = bark.d; U.uBN.value = bark.n; U.uBRA.value = bark.ra;
+  U.uSap.value.set(w.sap); U.uHeart.value.set(w.heart); U.uInner.value.set(w.inner);
+  U.uRingF.value = w.ringF; U.uRingC.value = w.ringC; U.uHeartR.value = w.heartR; U.uRays.value = w.rays; U.uFib.value = w.fib;
+  U.uBT.value.set(...w.barkTint); U.uBarkSat.value = w.barkSat; U.uNb.value = w.barkTiles; U.uBSy.value = w.barkTiles / LOG.C; U.uBarkT.value = w.barkT; U.uBNS.value = w.barkN || 1.1; U.uBCon.value = w.barkCon || 1.4; U.uBRot.value = w.barkRot || 0; U.uLent.value = w.lent || 0; U.uBDet.value = w.barkDet === undefined ? 0.5 : w.barkDet;
+  chipMat.map = null; chipColor.set(w.chip); dustMat.uniforms.uCol.value.set(w.dust || 0xf3e4c4);
+}
+
+/* =============================================================================
+   TOOL MODEL  (turned handle, brass ferrule, steel blade)
+   ============================================================================= */
+const toolGroup = new THREE.Group(); toolGroup.visible = false; scene.add(toolGroup);
+const toolBlades = {};
+const steel = new THREE.MeshStandardMaterial({ color: 0xdfe4e6, metalness: 1, roughness: 0.24, envMapIntensity: 1.3, side: THREE.DoubleSide });
+const brass = new THREE.MeshStandardMaterial({ color: 0xc9a255, metalness: 0.95, roughness: 0.34, envMapIntensity: 1.1 });
+const handleMat = new THREE.MeshStandardMaterial({ color: 0xc89868, roughness: 0.55, metalness: 0 });
+loadTex('textures/' + TEX_Q + '/oak_veneer_01_diff.jpg', true).then((t) => { t.repeat.set(2, 1); handleMat.map = t; handleMat.needsUpdate = true; }).catch(() => {});
+{
+  const pts = [[0.0, 0], [0.024, 0], [0.028, 0.02], [0.034, 0.08], [0.042, 0.17], [0.046, 0.28], [0.043, 0.38], [0.034, 0.46], [0.022, 0.5], [0.0, 0.51]].map(([r, y]) => new THREE.Vector2(r, y));
+  const handle = new THREE.Mesh(new THREE.LatheGeometry(pts, 36), handleMat); handle.position.y = 0.37; handle.castShadow = true;
+  const fer = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.026, 0.07, 28), brass); fer.position.y = 0.335; fer.castShadow = true;
+  toolGroup.add(handle, fer);
+  // gouge: shallow half-pipe that narrows to the tip
+  const gouge = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.022, 0.30, 26, 1, true, -Math.PI * 0.5, Math.PI), steel); gouge.position.y = 0.15; gouge.castShadow = true;
+  const chisel = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.30, 0.01), steel); chisel.position.y = 0.15; chisel.castShadow = true;
+  const ks = new THREE.Shape(); ks.moveTo(-0.022, 0.30); ks.lineTo(0.022, 0.30); ks.lineTo(0.022, 0.1); ks.lineTo(0, 0); ks.lineTo(-0.022, 0.12); ks.closePath();
+  const knife = new THREE.Mesh(new THREE.ExtrudeGeometry(ks, { depth: 0.008, bevelEnabled: false }), steel); knife.position.z = -0.004; knife.castShadow = true;
+  const kg = new THREE.Group(); kg.add(knife);
+  toolBlades.gouge = gouge; toolBlades.chisel = chisel; toolBlades.knife = kg;
+  for (const b of Object.values(toolBlades)) { b.visible = false; toolGroup.add(b); }
+}
+toolGroup.scale.setScalar(0.95);
+let toolKey = 'gouge'; function setTool(k) { toolKey = k; for (const [n, b] of Object.entries(toolBlades)) b.visible = n === TOOLS[k].blade; document.querySelectorAll('#tools .tag').forEach((b) => b.classList.toggle('active', b.dataset.tool === k)); }
+
+/* =============================================================================
+   SHAVINGS + DUST
+   ============================================================================= */
+const CHIPS = 150;
+const chipGeo = new THREE.PlaneGeometry(0.056, 0.017, 7, 1);
+{ const p = chipGeo.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i); p.setZ(i, 14 * x * x); } chipGeo.computeVertexNormals(); }
+const chipMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8, side: THREE.DoubleSide });
+const chipColor = new THREE.Color(WOODS.maple.chip);
+const chips = new THREE.InstancedMesh(chipGeo, chipMat, CHIPS); chips.castShadow = false; chips.frustumCulled = false; scene.add(chips);
+chips.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(CHIPS * 3), 3);
+const chipState = Array.from({ length: CHIPS }, () => ({ p: new THREE.Vector3(), v: new THREE.Vector3(), q: new THREE.Quaternion(), w: new THREE.Vector3(), life: 0, max: 1, s: 0 }));
+let chipNext = 0; const _o = new THREE.Object3D(), _c = new THREE.Color(), _q2 = new THREE.Quaternion(), _v = new THREE.Vector3();
+for (let i = 0; i < CHIPS; i++) { _o.scale.setScalar(0); _o.updateMatrix(); chips.setMatrixAt(i, _o.matrix); }
+const DUST = 110;
+const dustGeo = new THREE.BufferGeometry();
+dustGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(DUST * 3), 3));
+dustGeo.setAttribute('alpha', new THREE.BufferAttribute(new Float32Array(DUST), 1));
+const dustMat = new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, uniforms: { uCol: { value: new THREE.Color(0xf3e4c4) }, uScale: { value: 400 } },
+  vertexShader: `attribute float alpha; varying float vA; uniform float uScale; void main(){ vA = alpha; vec4 mv = modelViewMatrix * vec4(position,1.0); gl_PointSize = 0.045 * uScale / -mv.z; gl_Position = projectionMatrix * mv; }`,
+  fragmentShader: `uniform vec3 uCol; varying float vA; void main(){ float d = length(gl_PointCoord - 0.5) * 2.0; float a = smoothstep(1.0, 0.1, d) * vA * 0.5; if (a < 0.003) discard; gl_FragColor = vec4(uCol, a); }`,
+});
+const dust = new THREE.Points(dustGeo, dustMat); dust.frustumCulled = false; scene.add(dust);
+const dustState = Array.from({ length: DUST }, () => ({ p: new THREE.Vector3(), v: new THREE.Vector3(), life: 0, max: 1 })); let dustNext = 0;
+for (let i = 0; i < DUST; i++) dustGeo.attributes.position.setXYZ(i, 0, -50, 0);
+function spawnShavings(pos, n, tan, nrm) {
+  for (let k = 0; k < 2; k++) {
+    const c = chipState[chipNext]; chipNext = (chipNext + 1) % CHIPS;
+    c.p.copy(pos).addScaledVector(nrm, 0.02); c.v.copy(nrm).multiplyScalar(rnd(0.35, 0.8)).addScaledVector(tan, rnd(0.1, 0.5)).add(_v.set(rnd(-0.25, 0.25), rnd(0.1, 0.4), rnd(-0.25, 0.25)));
+    c.q.setFromEuler(new THREE.Euler(rnd(0, 6.28), rnd(0, 6.28), rnd(0, 6.28))); c.w.set(rnd(-6, 6), rnd(-6, 6), rnd(-6, 6)); c.life = 0; c.max = rnd(0.9, 1.5); c.s = rnd(0.55, 1.15);
+    const idx = (chipNext + CHIPS - 1) % CHIPS; _c.copy(chipColor).multiplyScalar(rnd(0.85, 1.1)); chips.setColorAt(idx, _c); chips.instanceColor.needsUpdate = true;
+  }
+  for (let k = 0; k < 4; k++) { const d = dustState[dustNext]; dustNext = (dustNext + 1) % DUST; d.p.copy(pos).addScaledVector(nrm, 0.01); d.v.copy(nrm).multiplyScalar(rnd(0.05, 0.25)).add(_v.set(rnd(-0.08, 0.08), rnd(0.02, 0.12), rnd(-0.08, 0.08))); d.life = 0; d.max = rnd(0.9, 1.8); }
+}
+function updateParticles(dt) {
+  for (let i = 0; i < CHIPS; i++) {
+    const c = chipState[i];
+    if (c.life >= c.max) { continue; }
+    c.life += dt; c.v.y -= 2.6 * dt; c.v.multiplyScalar(1 - 0.6 * dt); c.p.addScaledVector(c.v, dt);
+    _q2.setFromEuler(new THREE.Euler(c.w.x * dt, c.w.y * dt, c.w.z * dt)); c.q.premultiply(_q2);
+    const f = c.life / c.max, sc = c.s * Math.min(1, c.life * 12) * (1 - Math.pow(Math.max(0, (f - 0.6) / 0.4), 2));
+    _o.position.copy(c.p); _o.quaternion.copy(c.q); _o.scale.setScalar(Math.max(sc, 0.0001)); _o.updateMatrix(); chips.setMatrixAt(i, _o.matrix);
+    if (c.life >= c.max) { _o.scale.setScalar(0); _o.updateMatrix(); chips.setMatrixAt(i, _o.matrix); }
+  }
+  chips.instanceMatrix.needsUpdate = true;
+  const pa = dustGeo.attributes.position, aa = dustGeo.attributes.alpha;
+  for (let i = 0; i < DUST; i++) {
+    const d = dustState[i]; if (d.life >= d.max) { aa.setX(i, 0); continue; }
+    d.life += dt; d.v.y -= 0.12 * dt; d.v.multiplyScalar(1 - 1.2 * dt); d.p.addScaledVector(d.v, dt);
+    pa.setXYZ(i, d.p.x, d.p.y, d.p.z); const f = d.life / d.max; aa.setX(i, Math.min(1, d.life * 8) * (1 - f));
+  }
+  pa.needsUpdate = true; aa.needsUpdate = true;
+}
+
+/* =============================================================================
+   STROKES / HISTORY — each stroke stores sparse per-chunk diffs (changed cell
+   indices + old/new values); undo/redo writes them back and re-meshes.
+   ============================================================================= */
+let strokes = [], redoStack = [], current = null;
+const btnUndo = document.getElementById('btnUndo'), btnRedo = document.getElementById('btnRedo');
+function refreshHistoryUI() { btnUndo.disabled = strokes.length === 0 && !current; btnRedo.disabled = redoStack.length === 0; }
+function applyDiff(st, useNew) {
+  for (const c of st.chunks) {
+    const vals = useNew ? c.nv : c.ov;
+    for (let k = 0; k < c.idx.length; k++) V.F[localToGlobal(c.ci, c.idx[k])] = vals[k];
+    const [x0, y0, z0] = chunkCoords(c.ci); markDirtyBox(x0, y0, z0, x0 + CS - 1, y0 + CS - 1, z0 + CS - 1);
+  }
+}
+function undo() { if (current) endStroke(); if (!strokes.length) return; const s = strokes.pop(); applyDiff(s, false); redoStack.push(s); refreshHistoryUI(); toast('undone'); }
+function redo() { if (!redoStack.length) return; const s = redoStack.pop(); applyDiff(s, true); strokes.push(s); refreshHistoryUI(); toast('restored'); }
+function resetBlock() { current = null; strokeSnap = null; strokeChanged.clear(); strokes = []; redoStack = []; initField(); remeshAll(); refreshHistoryUI(); toast('fresh block'); }
+function beginStroke() { current = { tool: toolKey, stamps: 0, path: [] }; strokeSnap = new Map(); strokeChanged.clear(); redoStack = []; refreshHistoryUI(); }
+function endStroke() {
+  if (!current) return;
+  const chunks = [];
+  if (strokeSnap) for (const [ci, snap] of strokeSnap) {
+    const now = chunkCopy(ci), idx = [], ov = [], nv = [];
+    for (let i = 0; i < snap.length; i++) if (snap[i] !== now[i]) { idx.push(i); ov.push(snap[i]); nv.push(now[i]); }
+    if (idx.length) chunks.push({ ci, idx: new Uint16Array(idx), ov: new Float32Array(ov), nv: new Float32Array(nv) });
+  }
+  if (chunks.length) strokes.push({ tool: current.tool, stamps: current.stamps, chunks, cells: chunks.reduce((a, c) => a + c.idx.length, 0) });
+  current = null; strokeSnap = null; strokeChanged.clear(); refreshHistoryUI();
+}
+function cancelStroke(maxStamps) {
+  if (current && current.stamps <= maxStamps && strokeSnap) {   // roll back an accidental tap before a pinch
+    for (const [ci, snap] of strokeSnap) { const [x0, y0, z0] = chunkCoords(ci);
+      for (let li = 0; li < snap.length; li++) { const lx = li % CS, ly = ((li / CS) | 0) % CS, lz = (li / (CS * CS)) | 0; if (x0 + lx < V.NX && y0 + ly < V.NY && z0 + lz < V.NZ) V.F[cellIndex(x0 + lx, y0 + ly, z0 + lz)] = snap[li]; }
+      markDirtyBox(x0, y0, z0, x0 + CS - 1, y0 + CS - 1, z0 + CS - 1); }
+    current = null; strokeSnap = null; strokeChanged.clear();
+  } else endStroke();
+  refreshHistoryUI();
+}
+
+/* =============================================================================
+   CAMERA + LAYOUT
+   ============================================================================= */
+let W = 1, H = 1, baseDist = 4.6, zoom = 1, zoomT = 1, camDist = 4.6;
+const ELEV = 0.13;
+function layout() {
+  W = window.innerWidth; H = window.innerHeight;
+  renderer.setSize(W, H, false); camera.aspect = W / H; camera.updateProjectionMatrix();
+  const a = Math.min(camera.aspect, 1.0), t = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+  baseDist = 1.9 / 0.80 / (2 * t * a) + 0.4; dustMat.uniforms.uScale.value = H / (2 * t) * renderer.getPixelRatio();
+  // thumb pad
+  const R = THREE.MathUtils.clamp(Math.min(W, H) * 0.2, 64, 118), pad = document.getElementById('pad');
+  PAD.r = R; PAD.x = Math.max(R + 16, 12 + R) + 4; PAD.y = H - R - 20 - (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sab')) || 0);
+  Object.assign(pad.style, { width: 2 * R + 'px', height: 2 * R + 'px', left: PAD.x - R + 'px', top: PAD.y - R + 'px' });
+  const hp = document.getElementById('hintPad'), hc = document.getElementById('hintCarve');
+  Object.assign(hp.style, { left: PAD.x - 60 + 'px', width: '120px', top: PAD.y - 9 + 'px' });
+  Object.assign(hc.style, { right: '24px', width: '110px', bottom: '34px' });
+}
+const PAD = { x: 0, y: 0, r: 80 };
+function updateCamera(dt) {
+  zoom += (zoomT - zoom) * (1 - Math.exp(-9 * dt));
+  const d = baseDist * zoom; camDist = d;
+  camera.position.set(0, Math.sin(ELEV) * d, Math.cos(ELEV) * d).add(LOOK); camera.lookAt(LOOK);
+}
+
+/* =============================================================================
+   INPUT
+   ============================================================================= */
+const raycaster = new THREE.Raycaster(), ndc = new THREE.Vector2(), invQ = new THREE.Quaternion();
+const _ro = new THREE.Vector3(), _rd = new THREE.Vector3();
+// ray -> point on the carved surface (ray-marched through the SDF). pre=true: the surface as it was when this stroke began
+function hitLog(px, py, pre = false) {
+  ndc.set(px / W * 2 - 1, -(py / H) * 2 + 1); raycaster.setFromCamera(ndc, camera);
+  invQ.copy(ballQ).invert();
+  _ro.copy(raycaster.ray.origin).sub(ball.position).applyQuaternion(invQ); _rd.copy(raycaster.ray.direction).applyQuaternion(invQ);
+  const t = raymarch(_ro, _rd, pre); if (t === null) return null;
+  const obj = _ro.clone().addScaledVector(_rd, t), no = fieldNormal(obj, pre, new THREE.Vector3());
+  return { obj, no, pw: obj.clone().applyQuaternion(ballQ).add(ball.position), nw: no.clone().applyQuaternion(ballQ) };
+}
+
+const pointers = new Map();           // id -> {role, x, y, t0, ...}
+let rotId = null, pinch = null;
+const angVel = new THREE.Vector3(); let rotSpeed = 0;
+const dotEl = document.getElementById('padDot'), padEl = document.getElementById('pad');
+let usedPad = false, usedCarve = false;
+
+function arcVec(px, py, cx, cy, R, out) {
+  let x = (px - cx) / R, y = -(py - cy) / R; const l2 = x * x + y * y;
+  if (l2 > 1) { const l = Math.sqrt(l2); x /= l; y /= l; out.set(x, y, 0); } else out.set(x, y, Math.sqrt(1 - l2)); return out;
+}
+const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _dq = new THREE.Quaternion(), _ax = new THREE.Vector3();
+function rotateByPointers(p, x, y) {
+  arcVec(p.x, p.y, p.cx, p.cy, p.R, _a); arcVec(x, y, p.cx, p.cy, p.R, _b);
+  _ax.crossVectors(_a, _b); const s = _ax.length(); if (s < 1e-6) return;
+  const ang = Math.atan2(s, _a.dot(_b)) * p.gain; _ax.divideScalar(s);
+  _dq.setFromAxisAngle(_ax, ang); targetQ.premultiply(_dq);
+  const now = performance.now(), dt = Math.max(0.008, (now - p.tt) / 1000); p.tt = now;
+  angVel.lerp(_ax.clone().multiplyScalar(ang / dt), 0.45);
+  p.x = x; p.y = y;
+}
+function inPad(x, y) { return Math.hypot(x - PAD.x, y - PAD.y) <= PAD.r * 1.28; }
+
+canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+function onDown(e) {
+  Sfx.init();
+  if (e.target !== canvas) return;
+  canvas.setPointerCapture?.(e.pointerId);
+  const x = e.clientX, y = e.clientY, mouse = e.pointerType === 'mouse';
+  const wantRot = (mouse && e.button === 2) || (!(mouse && e.button !== 0) && inPad(x, y) && rotId === null);
+  if (mouse && e.button === 1) return;
+  if (wantRot && rotId === null) {
+    const inside = inPad(x, y) && !(mouse && e.button === 2 && !inPad(x, y));
+    const p = { role: 'rot', x, y, tt: performance.now() };
+    if (mouse && e.button === 2) { p.cx = W / 2; p.cy = H * 0.46; p.R = Math.min(W, H) * 0.42; p.gain = 1.1; }
+    else { p.cx = PAD.x; p.cy = PAD.y; p.R = PAD.r; p.gain = 1.25; padEl.classList.add('active'); dotEl.style.opacity = 1; dotEl.style.left = (x - PAD.x + PAD.r) + 'px'; dotEl.style.top = (y - PAD.y + PAD.r) + 'px'; }
+    pointers.set(e.pointerId, p); rotId = e.pointerId; angVel.set(0, 0, 0); usedPad = true; hideHint('hintPad'); return;
+  }
+  // carving pointer
+  const free = [...pointers.values()].filter((p) => p.role === 'carve' || p.role === 'pinch');
+  if (free.length >= 1 && !mouse) {
+    // second free finger => pinch zoom, drop the accidental tap/stroke of the first
+    const first = free[0]; if (first.role === 'carve') { first.role = 'pinch'; cancelStroke(3); }
+    const p = { role: 'pinch', x, y }; pointers.set(e.pointerId, p);
+    const ids = [...pointers.entries()].filter(([, q]) => q.role === 'pinch');
+    if (ids.length >= 2) { const [, A] = ids[0], [, B] = ids[1]; pinch = { d0: Math.hypot(A.x - B.x, A.y - B.y) || 1, z0: zoomT, a: ids[0][0], b: ids[1][0] }; }
+    return;
+  }
+  const p = { role: 'carve', x, y, lastH: null, t0: performance.now(), spd: 0 }; pointers.set(e.pointerId, p);
+  beginStroke(); usedCarve = true; hideHint('hintCarve'); carveAt(p, x, y, true); setToolPointer(x, y, true);
+}
+function onMove(e) {
+  const p = pointers.get(e.pointerId), x = e.clientX, y = e.clientY;
+  if (!p) { if (e.pointerType === 'mouse') { hover.x = x; hover.y = y; hover.on = true; } return; }
+  if (p.role === 'rot') { rotateByPointers(p, x, y); if (p.cx === PAD.x && p.cy === PAD.y) { dotEl.style.left = (Math.max(-PAD.r, Math.min(PAD.r, x - PAD.x)) + PAD.r) + 'px'; dotEl.style.top = (Math.max(-PAD.r, Math.min(PAD.r, y - PAD.y)) + PAD.r) + 'px'; } }
+  else if (p.role === 'pinch') {
+    p.x = x; p.y = y;
+    if (pinch) { const A = pointers.get(pinch.a), B = pointers.get(pinch.b); if (A && B) { const d = Math.hypot(A.x - B.x, A.y - B.y); zoomT = THREE.MathUtils.clamp(pinch.z0 * pinch.d0 / Math.max(d, 1), ZOOM_MIN, ZOOM_MAX); } }
+  } else if (p.role === 'carve') { p.x = x; p.y = y; carveAt(p, x, y, false); setToolPointer(x, y, true); }
+}
+function onUp(e) {
+  const p = pointers.get(e.pointerId); if (!p) return;
+  if (p.role === 'rot') { rotId = null; padEl.classList.remove('active'); dotEl.style.opacity = 0; }
+  if (p.role === 'carve') { endStroke(); toolWant = false; }
+  if (p.role === 'pinch') pinch = null;
+  pointers.delete(e.pointerId);
+  const pinchLeft = [...pointers.values()].filter((q) => q.role === 'pinch');
+  if (pinchLeft.length < 2) pinch = null;
+}
+canvas.addEventListener('pointerdown', onDown); window.addEventListener('pointermove', onMove);
+window.addEventListener('pointerup', onUp); window.addEventListener('pointercancel', onUp);
+canvas.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse' && !pointers.size) hover.on = false; });
+canvas.addEventListener('wheel', (e) => { e.preventDefault(); zoomT = THREE.MathUtils.clamp(zoomT * Math.exp(e.deltaY * 0.0011), ZOOM_MIN, ZOOM_MAX); }, { passive: false });
+window.addEventListener('keydown', (e) => {
+  const k = e.key.toLowerCase();
+  if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); }
+  else if ((e.ctrlKey || e.metaKey) && k === 'y') { e.preventDefault(); redo(); }
+});
+
+/* carve stroke -> swept tool segments in the SDF */
+const lastFxN = new THREE.Vector3(), _t = new THREE.Vector3();
+let strokeDir = 0;
+function passDepth(p, h) {                 // going back over the same spot (in this stroke) cuts deeper
+  if (!current) return 1;
+  const T = TOOLS[toolKey], path = current.path, Lnow = current.len || 0; let n = 0;
+  for (let i = path.length - 1; i >= 0; i--) { const q = path[i]; if (Lnow - q.L > T.r * 2.5 && q.p.distanceTo(h.obj) < T.r * 0.6) n++; }
+  return 1 + 0.9 * Math.min(6, n * T.step / (T.r * 1.0));
+}
+function stampSeg(p, A, B, spd, depthMul) {
+  const changed = carveSegment(A.obj, B.obj, A.no, B.no, toolKey, depthMul);
+  if (!current) return;
+  current.stamps++; current.len = (current.len || 0) + A.obj.distanceTo(B.obj); current.path.push({ p: B.obj.clone(), L: current.len }); if (current.path.length > 1500) current.path.shift();
+  _t.copy(B.nw).sub(lastFxN); if (_t.lengthSq() < 1e-8) _t.set(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)); _t.setLength(1); lastFxN.copy(B.nw);
+  if (changed) { spawnShavings(B.pw, 0, _t.clone().multiplyScalar(0.6), B.nw); toolPush = 1; Sfx.carve(WOODS[currentWood].pitch, THREE.MathUtils.clamp(0.7 + spd * 0.5, 0.6, 1.1), strokeDir); }
+}
+function carveAt(p, x, y, first) {
+  if (!current) return;
+  const x0 = first || p.px === undefined ? x : p.px, y0 = first || p.py === undefined ? y : p.py;
+  const dist = Math.hypot(x - x0, y - y0), n = first ? 1 : Math.min(40, Math.max(1, Math.ceil(dist / 3)));
+  const step = TOOLS[toolKey].step; strokeDir = THREE.MathUtils.clamp((y0 - y) / 14, -1, 1);
+  for (let i = 1; i <= n; i++) {
+    const h = hitLog(x0 + (x - x0) * i / n, y0 + (y - y0) * i / n, true);
+    if (!h) { p.lastH = null; continue; }
+    if (!p.lastH) { stampSeg(p, h, h, 0.5, 1); p.lastH = h; p.dwell = 0; p.still = performance.now(); continue; }
+    const L = p.lastH, d = h.obj.distanceTo(L.obj); if (d < step) continue;
+    stampSeg(p, L, h, d / 0.05, passDepth(p, h)); p.lastH = h; p.dwell = 0; p.still = performance.now();
+  }
+  p.px = x; p.py = y;
+}
+// holding the tool still keeps working the same spot a little deeper (makes holes and notches)
+function dwellCarve(p, now) {
+  if (!current || !p.lastH || now - p.still < 260) return;
+  if (p.dwell >= 7 || now - (p.lastDwell || 0) < 170) return;
+  p.lastDwell = now; p.dwell++;
+  const h = hitLog(p.x, p.y, false); if (!h) return;
+  stampSeg(p, h, h, 0.3, 0.8 + 0.25 * p.dwell);
+}
+
+/* tool follow */
+const hover = { x: 0, y: 0, on: false };
+let toolWant = false, toolX = 0, toolY = 0, toolVis = 0, toolPush = 0, toolInit = false, toolLift = 0;
+const toolPos = new THREE.Vector3(), toolQ = new THREE.Quaternion(), toolN = new THREE.Vector3();
+function setToolPointer(x, y, active) { toolWant = active; toolX = x; toolY = y; }
+const _hp = new THREE.Vector3(), _ay = new THREE.Vector3(), _az = new THREE.Vector3(), _ax2 = new THREE.Vector3(), _m = new THREE.Matrix4(), _camR = new THREE.Vector3(), _camU = new THREE.Vector3(), _tq = new THREE.Quaternion();
+function updateTool(dt) {
+  let want = toolWant, x = toolX, y = toolY, carving = pointers.size && [...pointers.values()].some((p) => p.role === 'carve');
+  if (!carving && hover.on) { want = true; x = hover.x; y = hover.y; }
+  if (!carving && !hover.on) want = false;
+  const hh = want ? hitLog(x, y) : null, hit = !!hh; if (hh) _hp.copy(hh.pw);
+  const visT = hit ? 1 : 0; const was = toolVis; toolVis += (visT - toolVis) * (1 - Math.exp(-14 * dt));
+  if (hit) {
+    toolN.copy(hh.nw);
+    camera.matrixWorld.extractBasis(_camR, _camU, _az); // _az = camera back
+    _ay.copy(toolN).multiplyScalar(0.9).addScaledVector(_camR, 0.5).addScaledVector(_camU, 0.62).normalize();
+    _az.copy(camera.position).sub(_hp).normalize(); _az.addScaledVector(_ay, -_az.dot(_ay)).normalize();
+    _ax2.crossVectors(_ay, _az); _m.makeBasis(_ax2, _ay, _az); _tq.setFromRotationMatrix(_m);
+    toolLift += ((carving ? 0.015 : 0.14) - toolLift) * (1 - Math.exp(-10 * dt));
+    const k = 1 - Math.exp(-(was < 0.05 ? 100 : 24) * dt);
+    const dip = toolPush * 0.045;
+    _hp.addScaledVector(_ay, toolLift - dip); _hp.addScaledVector(toolN, 0.003);
+    if (!toolInit || was < 0.05) { toolPos.copy(_hp); toolQ.copy(_tq); toolInit = true; } else { toolPos.lerp(_hp, k); toolQ.slerp(_tq, 1 - Math.exp(-14 * dt)); }
+  }
+  toolPush *= Math.exp(-13 * dt);
+  toolGroup.visible = toolVis > 0.03; toolGroup.position.copy(toolPos); toolGroup.quaternion.copy(toolQ);
+  toolGroup.scale.setScalar(0.95 * (0.85 + 0.15 * toolVis));
+}
+
+/* =============================================================================
+   UI
+   ============================================================================= */
+const toastEl = document.getElementById('toast'); let toastT;
+function toast(s) { toastEl.textContent = s; toastEl.style.opacity = 1; clearTimeout(toastT); toastT = setTimeout(() => (toastEl.style.opacity = 0), 1100); }
+function hideHint(id) { document.getElementById(id).style.opacity = 0; }
+const woodsEl = document.getElementById('woods'), toolsEl = document.getElementById('tools');
+for (const [id, w] of Object.entries(WOODS)) {
+  const b = document.createElement('button'); b.className = 'tag'; b.dataset.wood = id; b.innerHTML = `<span class="sw" style="background:#${new THREE.Color(w.chip).getHexString()}"></span>${w.name}`;
+  b.onclick = () => setWood(id); woodsEl.appendChild(b);
+}
+for (const [id, t] of Object.entries(TOOLS)) {
+  const b = document.createElement('button'); b.className = 'tag'; b.dataset.tool = id; b.textContent = t.name; b.onclick = () => setTool(id); toolsEl.appendChild(b);
+}
+btnUndo.onclick = undo; btnRedo.onclick = redo; document.getElementById('btnReset').onclick = resetBlock;
+const btnSound = document.getElementById('btnSound');
+btnSound.onclick = () => {
+  Sfx.setMuted(!Sfx.muted); btnSound.querySelectorAll('.wave').forEach((e) => (e.style.display = Sfx.muted ? 'none' : ''));
+  btnSound.querySelector('.mute').style.display = Sfx.muted ? '' : 'none'; if (!Sfx.muted) Sfx.press();
+};
+// every button gets the same soft wooden press
+document.querySelectorAll('button').forEach((b) => b.addEventListener('pointerdown', () => { Sfx.init(); if (b.id !== 'btnSound' || Sfx.muted === false) Sfx.press(); }));
+document.querySelectorAll('button').forEach((b) => b.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { b.classList.add('pressed'); Sfx.init(); Sfx.press(); } }));
+document.querySelectorAll('button').forEach((b) => b.addEventListener('keyup', () => b.classList.remove('pressed')));
+
+/* =============================================================================
+   LOOP
+   ============================================================================= */
+let last = performance.now(), frames = 0; const frameTimes = [];
+const _qs = new THREE.Quaternion(), _iq = new THREE.Quaternion();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now; frames++;
+  // inertia after release
+  if (rotId === null) {
+    const sp = angVel.length();
+    if (sp > 0.02) { _ax.copy(angVel).normalize(); _dq.setFromAxisAngle(_ax, sp * dt); targetQ.premultiply(_dq); angVel.multiplyScalar(Math.exp(-3.4 * dt)); } else angVel.set(0, 0, 0);
+  }
+  targetQ.normalize(); _iq.copy(ballQ);
+  ballQ.slerp(targetQ, 1 - Math.exp(-32 * dt)).normalize();
+  _qs.copy(ballQ).multiply(_iq.invert()); rotSpeed = 2 * Math.acos(Math.min(1, Math.abs(_qs.w))) / Math.max(dt, 1e-3);
+  Sfx.rotate(rotSpeed);
+  // keep carving under a held finger while the ball turns beneath it
+  if (rotSpeed > 0.4) for (const p of pointers.values()) if (p.role === 'carve') carveAt(p, p.x, p.y, false);
+  updateCamera(dt); updateTool(dt); updateParticles(dt);
+  for (const p of pointers.values()) if (p.role === 'carve') dwellCarve(p, now);
+  pumpMeshing();
+  frameTimes.push(dt); if (frameTimes.length > 240) frameTimes.shift();
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+
+/* =============================================================================
+   BOOT
+   ============================================================================= */
+window.addEventListener('resize', layout);
+layout(); setTool('gouge'); refreshHistoryUI();
+(async () => {
+  try {
+    { const t0 = performance.now(); initField(); PERF.initMs = performance.now() - t0; }
+    remeshAll(); pumpMeshing();
+    await setWood('maple');
+    await new Promise((res) => { const chk = () => (firstMeshDone ? res() : setTimeout(chk, 30)); chk(); });
+  } catch (e) { console.error(e); }
+  document.getElementById('loading').style.opacity = 0; window.__ready = true;
+  for (const id of Object.keys(WOODS)) { loadSet(WOODS[id].asset).catch((e) => console.error(e)); loadSet(WOODS[id].bark).catch((e) => console.error(e)); }
+})();
+requestAnimationFrame(frame);
+
+// small hooks for the headless test-suite
+window.__wood = {
+  get strokes() { return strokes.length; }, get redoCount() { return redoStack.length; }, get stamps() { return strokes.reduce((a, s) => a + s.stamps, 0) + (current ? current.stamps : 0); },
+  get zoom() { return zoomT; }, get quat() { return ballQ.toArray(); }, get wood() { return currentWood; }, get toolVisible() { return toolGroup.visible; },
+  get pad() { return { ...PAD }; }, get tex() { return TEX_Q; }, get audio() { return Sfx; }, get meshIdle() { return firstMeshDone && pendingJobs === 0 && !chunkDirty.some((x) => x); },
+  ballScreen() { const v = new THREE.Vector3(0, 0, 0); v.project(camera); const e = new THREE.Vector3(1, 0, 0).project(camera); return { cx: (v.x + 1) / 2 * W, cy: (1 - v.y) / 2 * H, r: Math.abs(e.x - v.x) / 2 * W }; },
+  screenOf(x, y, z) { const v = new THREE.Vector3(x, y, z).applyQuaternion(ballQ).project(camera); return { x: (v.x + 1) / 2 * W, y: (1 - v.y) / 2 * H }; },
+  hit(px, py) { const h = hitLog(px, py); return h && { p: h.obj.toArray(), n: h.no.toArray() }; }, LOGINFO: LOG,
+  setEuler(x, y, z) { ballQ.setFromEuler(new THREE.Euler(x, y, z, 'XYZ')); targetQ.copy(ballQ); },
+  setZoomNow(z) { zoomT = z; }, THREE, setWood, setTool, undo, redo, resetBlock,
+  perf() {
+    const avg = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0), mx = (a) => (a.length ? Math.max(...a) : 0);
+    return { grid: [V.NX, V.NY, V.NZ], cell: V.h, chunks: V.NCH, chunkSize: CS, meshes: chunkMesh.filter(Boolean).length, tris: triCount(), initMs: PERF.initMs, firstMeshMs: PERF.firstMeshMs,
+      meshMsAvg: avg(PERF.meshMs), meshMsMax: mx(PERF.meshMs), stampMsAvg: avg(PERF.stampMs), stampMsMax: mx(PERF.stampMs), jobs: PERF.jobs, workers: WORKERS.length,
+      fps: frameTimes.length ? 1 / avg(frameTimes) : 0, frameMsMax: mx(frameTimes) * 1000, undoCells: strokes.map((s) => s.cells) };
+  },
+  resetPerf() { PERF.meshMs.length = 0; PERF.stampMs.length = 0; frameTimes.length = 0; },
+};
+</script>
+</body>
+</html>
