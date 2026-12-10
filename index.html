@@ -39,9 +39,10 @@
   button.on { background: var(--press); box-shadow: inset 0 2px 3px rgba(80, 55, 25, .28); border-color: #8c7248; transform: translateY(1px); }
   .icon.sm { width: 30px; height: 28px; }
   .icon.sm svg { width: 15px; height: 15px; }
-  .spd { width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center; }
+  .spd { width: 28px; height: 28px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
   .spd svg { width: 19px; height: 19px; fill: currentColor; stroke: none; }
   .sep { width: 6px; }
+  @media (max-width: 440px) { #spinRow { gap: 4px; } #spinRow .icon.sm { width: 28px; } #spinRow .spd { width: 24px; } #spinRow .sep { width: 2px; } #spinRow .rowlabel { width: 32px; } }
   #sizeSlider { -webkit-appearance: none; appearance: none; width: 132px; height: 28px; margin: 0; background: transparent; cursor: pointer; touch-action: none; }
   #sizeSlider::-webkit-slider-runnable-track { height: 6px; border-radius: 2px; background: var(--paper); border: 1px solid var(--paper-edge); box-shadow: inset 0 1px 2px rgba(80, 55, 25, .22); }
   #sizeSlider::-moz-range-track { height: 6px; border-radius: 2px; background: var(--paper); border: 1px solid var(--paper-edge); }
@@ -109,9 +110,10 @@
     <button class="icon sm" id="btnSpinU" title="Tumble up" aria-label="Tumble up" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M12 19V5"/><path d="m6 11 6-6 6 6"/></svg></button>
     <button class="icon sm" id="btnSpinD" title="Tumble down" aria-label="Tumble down" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M12 5v14"/><path d="m6 13 6 6 6-6"/></svg></button>
     <span class="sep"></span>
-    <button class="tag spd" data-spd="0" title="Slow" aria-label="Slow spin"><svg viewBox="0 0 14 14"><rect x="0.5" y="8" width="3.4" height="4" rx="1"/><rect x="5.3" y="5" width="3.4" height="7" rx="1" opacity=".25"/><rect x="10.1" y="2" width="3.4" height="10" rx="1" opacity=".25"/></svg></button>
-    <button class="tag spd" data-spd="1" title="Medium" aria-label="Medium spin"><svg viewBox="0 0 14 14"><rect x="0.5" y="8" width="3.4" height="4" rx="1"/><rect x="5.3" y="5" width="3.4" height="7" rx="1"/><rect x="10.1" y="2" width="3.4" height="10" rx="1" opacity=".25"/></svg></button>
-    <button class="tag spd" data-spd="2" title="Fast" aria-label="Fast spin"><svg viewBox="0 0 14 14"><rect x="0.5" y="8" width="3.4" height="4" rx="1"/><rect x="5.3" y="5" width="3.4" height="7" rx="1"/><rect x="10.1" y="2" width="3.4" height="10" rx="1"/></svg></button>
+    <button class="tag spd" data-spd="0" title="Slow" aria-label="Slow spin"><svg viewBox="0 0 14 14"><rect x="0.4" y="8.5" width="2.7" height="3.5" rx="0.8"/><rect x="3.9" y="6" width="2.7" height="6" rx="0.8" opacity=".25"/><rect x="7.4" y="3.5" width="2.7" height="8.5" rx="0.8" opacity=".25"/><rect x="10.9" y="1" width="2.7" height="11" rx="0.8" opacity=".25"/></svg></button>
+    <button class="tag spd" data-spd="1" title="Medium" aria-label="Medium spin"><svg viewBox="0 0 14 14"><rect x="0.4" y="8.5" width="2.7" height="3.5" rx="0.8"/><rect x="3.9" y="6" width="2.7" height="6" rx="0.8"/><rect x="7.4" y="3.5" width="2.7" height="8.5" rx="0.8" opacity=".25"/><rect x="10.9" y="1" width="2.7" height="11" rx="0.8" opacity=".25"/></svg></button>
+    <button class="tag spd" data-spd="2" title="Fast" aria-label="Fast spin"><svg viewBox="0 0 14 14"><rect x="0.4" y="8.5" width="2.7" height="3.5" rx="0.8"/><rect x="3.9" y="6" width="2.7" height="6" rx="0.8"/><rect x="7.4" y="3.5" width="2.7" height="8.5" rx="0.8"/><rect x="10.9" y="1" width="2.7" height="11" rx="0.8" opacity=".25"/></svg></button>
+    <button class="tag spd" data-spd="3" title="Fastest" aria-label="Fastest spin"><svg viewBox="0 0 14 14"><rect x="0.4" y="8.5" width="2.7" height="3.5" rx="0.8"/><rect x="3.9" y="6" width="2.7" height="6" rx="0.8"/><rect x="7.4" y="3.5" width="2.7" height="8.5" rx="0.8"/><rect x="10.9" y="1" width="2.7" height="11" rx="0.8"/></svg></button>
   </div>
   <div class="row" id="bgRow"><span class="rowlabel">room</span></div>
   <div class="row" id="sizeRow"><span class="rowlabel">size</span><input type="range" id="sizeSlider" min="50" max="200" step="5" value="100" aria-label="Tool size"><span id="sizeVal">1.0&times;</span></div>
@@ -1194,7 +1196,7 @@ for (const [id, t] of Object.entries(TOOLS)) {
   const b = document.createElement('button'); b.className = 'tag'; b.dataset.tool = id; b.textContent = t.name; b.onclick = () => setTool(id); toolsEl.appendChild(b);
 }
 /* ---- turntable auto-spin: left/right turn the log about its own long axis, up/down tumble it about the horizontal screen axis ---- */
-const SPIN_SPEEDS = [0.2, 0.8, 1.5];                    // rad/s: slow, medium, fast (all calm)
+const SPIN_SPEEDS = [0.2, 0.8, 1.5, 3.0];                    // rad/s: slow, medium, fast, fastest (fastest = 2x fast)
 const SPIN = { dir: null, speed: 1, w: 0, kind: 'long', sign: 1 };
 const spinBtns = { left: document.getElementById('btnSpinL'), right: document.getElementById('btnSpinR'), up: document.getElementById('btnSpinU'), down: document.getElementById('btnSpinD') };
 const _sa = new THREE.Vector3(), _sq = new THREE.Quaternion(), _wx = new THREE.Vector3(1, 0, 0), _oy = new THREE.Vector3(0, 1, 0);
