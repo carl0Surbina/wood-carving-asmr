@@ -16,7 +16,7 @@
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
   html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; touch-action: none; overscroll-behavior: none;
     font-family: var(--serif); color: var(--ink);
-    background: radial-gradient(ellipse 75% 65% at 50% 42%, #e6f8da 0%, #d3f0c6 55%, #c0e5b4 100%); }
+    background: radial-gradient(ellipse 75% 65% at 50% 42%, var(--bg0, #e6f8da) 0%, var(--bg1, #d3f0c6) 55%, var(--bg2, #c0e5b4) 100%); }
   canvas#gl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
 
   /* ---- quiet, tactile controls: paper tags, no blur, no glow ---- */
@@ -37,6 +37,13 @@
   .sw { width: 9px; height: 9px; border-radius: 1px; border: 1px solid rgba(60, 40, 20, .45); display: inline-block; }
   .icon { width: 34px; height: 34px; display: flex; align-items: center; justify-content: center; }
   button.on { background: var(--press); box-shadow: inset 0 2px 3px rgba(80, 55, 25, .28); border-color: #8c7248; transform: translateY(1px); }
+  .icon.sm { width: 30px; height: 28px; }
+  .icon.sm svg { width: 15px; height: 15px; }
+  .spd { width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center; }
+  .spd svg { width: 19px; height: 19px; fill: currentColor; stroke: none; }
+  .sep { width: 6px; }
+  .swatch { width: 24px; height: 22px; border-radius: 3px; }
+  .swatch.active { transform: translateY(1px); border-color: #8c7248; box-shadow: inset 0 0 0 2px rgba(255, 250, 235, .92), 0 0 0 1.5px #7a5b36; }
   .icon svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 
   /* left-thumb pad (positioned by script) */
@@ -47,7 +54,7 @@
   #padDot { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: rgba(98, 76, 48, .55); opacity: 0; transition: opacity .15s; }
   .hint { position: fixed; z-index: 2; pointer-events: none; font-size: 12.5px; font-style: italic; color: var(--ink-soft); transition: opacity 1.2s; text-align: center; }
   #toast { position: fixed; z-index: 6; left: 50%; bottom: 14px; transform: translateX(-50%); font-size: 12px; font-style: italic; color: var(--ink-soft); pointer-events: none; opacity: 0; transition: opacity .5s; }
-  #loading { position: fixed; z-index: 7; inset: 0; display: flex; align-items: center; justify-content: center; font-style: italic; font-size: 15px; color: var(--ink-soft); background: rgba(214, 240, 200, .85); transition: opacity .8s; pointer-events: none; }
+  #loading { position: fixed; z-index: 7; inset: 0; display: flex; align-items: center; justify-content: center; font-style: italic; font-size: 15px; color: var(--ink-soft); background: var(--bgload, rgba(214, 240, 200, .85)); transition: opacity .8s; pointer-events: none; }
 </style>
 <script type="importmap">{ "imports": { "three": "./lib/three.module.min.js" } }</script>
 </head>
@@ -66,6 +73,18 @@
 <div id="topLeft" class="ui">
   <div class="row" id="woods"></div>
   <div class="row" id="tools"></div>
+  <div class="row" id="spinRow">
+    <span class="rowlabel">spin</span>
+    <button class="icon sm" id="btnSpinL" title="Turn left (around the log)" aria-label="Spin left" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M19 12H5"/><path d="m11 6-6 6 6 6"/></svg></button>
+    <button class="icon sm" id="btnSpinR" title="Turn right (around the log)" aria-label="Spin right" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></button>
+    <button class="icon sm" id="btnSpinU" title="Tumble up" aria-label="Tumble up" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M12 19V5"/><path d="m6 11 6-6 6 6"/></svg></button>
+    <button class="icon sm" id="btnSpinD" title="Tumble down" aria-label="Tumble down" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M12 5v14"/><path d="m6 13 6 6 6-6"/></svg></button>
+    <span class="sep"></span>
+    <button class="tag spd" data-spd="0" title="Slow" aria-label="Slow spin"><svg viewBox="0 0 14 14"><rect x="0.5" y="8" width="3.4" height="4" rx="1"/><rect x="5.3" y="5" width="3.4" height="7" rx="1" opacity=".25"/><rect x="10.1" y="2" width="3.4" height="10" rx="1" opacity=".25"/></svg></button>
+    <button class="tag spd" data-spd="1" title="Medium" aria-label="Medium spin"><svg viewBox="0 0 14 14"><rect x="0.5" y="8" width="3.4" height="4" rx="1"/><rect x="5.3" y="5" width="3.4" height="7" rx="1"/><rect x="10.1" y="2" width="3.4" height="10" rx="1" opacity=".25"/></svg></button>
+    <button class="tag spd" data-spd="2" title="Fast" aria-label="Fast spin"><svg viewBox="0 0 14 14"><rect x="0.5" y="8" width="3.4" height="4" rx="1"/><rect x="5.3" y="5" width="3.4" height="7" rx="1"/><rect x="10.1" y="2" width="3.4" height="10" rx="1"/></svg></button>
+  </div>
+  <div class="row" id="bgRow"><span class="rowlabel">room</span></div>
 </div>
 <div id="topRight" class="ui">
   <button class="icon" id="btnUndo" title="Undo (Ctrl+Z)" aria-label="Undo"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
@@ -103,7 +122,17 @@ const TOOLS = {
   knife:  { name: 'Knife',  kind: 'knife',  blade: 'knife',  depth: 0.028, angle: 0.62, r: 0.03,  reach: 0.045,  hmax: 0.03,  step: 0.010 },
   gouge:  { name: 'Gouge',  kind: 'gouge',  blade: 'gouge',  depth: 0.02, r: 0.06,                 reach: 0.065,  hmax: 0.04,  step: 0.012 },
   chisel: { name: 'Chisel', kind: 'chisel', blade: 'chisel', depth: 0.013, w: 0.05, rr: 0.006, r: 0.05, reach: 0.055, hmax: 0.03, step: 0.014 },
+  // sander: relaxes the distance field toward its neighbourhood average inside a soft round brush (no cutting)
+  sand:   { name: 'Sand',   kind: 'sand',   blade: 'sander', r: 0.07, reach: 0.075, step: 0.016, strength: 0.9, k: 2 },
 };
+// background rooms: centre / mid / edge of the radial wash, plus a shadow tint (r,g,b) and the ground bounce colour
+const BACKGROUNDS = [
+  { id: 'sage',  name: 'Sage',  c: ['#e6f8da', '#d3f0c6', '#c0e5b4'], shadow: [52, 84, 48],   ground: 0xb6dca4 },
+  { id: 'sand',  name: 'Sand',  c: ['#faf1de', '#f0e3c8', '#e2d1ad'], shadow: [96, 76, 44],   ground: 0xe0cfa8 },
+  { id: 'mist',  name: 'Mist',  c: ['#e6f0f6', '#d3e3ee', '#bed2e2'], shadow: [52, 70, 92],   ground: 0xb4cadc },
+  { id: 'blush', name: 'Blush', c: ['#fcebe3', '#f5d9cc', '#e9c5b5'], shadow: [100, 64, 52],  ground: 0xe4bfae },
+  { id: 'lilac', name: 'Lilac', c: ['#eee8f6', '#ddd3ec', '#cbbfdf'], shadow: [74, 62, 100],  ground: 0xc4b8da },
+];
 const CARVE_SAMPLE_URLS = [];   // synthesis is the path; to audition a recording, list e.g. 'sounds/carve.wav' here
 const ZOOM_MIN = 0.4, ZOOM_MAX = 1.3;
 
@@ -159,6 +188,19 @@ function synthBrush(ctx, chain, noise, t, o = {}) {
   const pg = ctx.createGain(); pg.gain.value = 0; pg.gain.setValueAtTime(0.0001, t); pg.gain.linearRampToValueAtTime(0.035 * vol, t + dur * 0.4); pg.gain.exponentialRampToValueAtTime(0.0001, t + dur * 1.1);
   ps.connect(pb); pb.connect(pg); pg.connect(out); ps.start(t, Math.random() * 2.2); ps.stop(t + dur * 1.15 + 0.05);
 }
+// Sanding: a softer, longer, higher whisper of band-passed noise (quieter than the brush)
+function synthSand(ctx, chain, noise, t, o = {}) {
+  const vol = (o.vol || 1) * rnd(0.85, 1.1), out = chain.input, dur = rnd(0.26, 0.40), fa = rnd(2700, 3700), fb = fa * rnd(0.78, 1.28);
+  const ns = ctx.createBufferSource(); ns.buffer = noise;
+  const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 0.7; bp.frequency.setValueAtTime(fa, t); bp.frequency.exponentialRampToValueAtTime(fb, t + dur);
+  const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 1300;
+  const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 6200; lp.Q.value = 0.3;
+  const g = ctx.createGain(); g.gain.value = 0; g.gain.setValueAtTime(0.0001, t);
+  g.gain.linearRampToValueAtTime(0.11 * vol, t + dur * rnd(0.4, 0.5)); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  ns.connect(bp); bp.connect(hp); hp.connect(lp); lp.connect(g);
+  const pn = panner(ctx, rnd(-0.25, 0.25)); if (pn) { g.connect(pn); pn.connect(out); pn.connect(chain.send); } else { g.connect(out); g.connect(chain.send); }
+  ns.start(t, Math.random() * 2.2); ns.stop(t + dur + 0.05);
+}
 // UI press: a very soft, short brush-tap in the same palette
 function synthPress(ctx, chain, noise, t, o = {}) {
   const vol = (o.vol || 1) * rnd(0.88, 1.08), out = chain.input, dur = rnd(0.07, 0.10);
@@ -193,6 +235,11 @@ const Sfx = {
     if (this.sample) return this.playSample(woodPitch, vol, now);
     synthBrush(this.ctx, this.chain, this.noise, now + 0.005, { vol });
   },
+  sand(vol = 1) {
+    if (!this.ctx || this.muted) return;
+    const now = this.ctx.currentTime; if (now - (this.lastSand || 0) < 0.16) return; this.lastSand = now;
+    synthSand(this.ctx, this.chain, this.noise, now + 0.005, { vol });
+  },
   playSample(pitch, vol, t) {
     const b = this.sample, rate = rnd(0.95, 1.05), slice = Math.min(b.duration, rnd(0.22, 0.4)), off = b.duration > slice ? Math.random() * (b.duration - slice) : 0;
     const s = this.ctx.createBufferSource(); s.buffer = b; s.playbackRate.value = rate;
@@ -205,7 +252,7 @@ const Sfx = {
   // offline renders used by the test-suite / the preview
   async renderOffline(kind) {
     const sr = 44100, ctx = new OfflineAudioContext(1, sr, sr), chain = buildChain(ctx), noise = makeNoise(ctx);
-    if (kind === 'press') synthPress(ctx, chain, noise, 0.02, {}); else synthBrush(ctx, chain, noise, 0.02, {});
+    if (kind === 'press') synthPress(ctx, chain, noise, 0.02, {}); else if (kind === 'sand') synthSand(ctx, chain, noise, 0.02, {}); else synthBrush(ctx, chain, noise, 0.02, {});
     const b = await ctx.startRendering(); return Array.from(b.getChannelData(0));
   },
   async renderPreview(seconds = 10) {
@@ -254,9 +301,12 @@ new RGBELoader().load('env/studio_small_03_1k.hdr', (hdr) => {
 // soft contact shadow on the "table" under the log
 {
   const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
-  const gr = g.createRadialGradient(128, 128, 8, 128, 128, 126); gr.addColorStop(0, 'rgba(52,84,48,0.42)'); gr.addColorStop(0.5, 'rgba(52,84,48,0.2)'); gr.addColorStop(1, 'rgba(52,84,48,0)');
-  g.fillStyle = gr; g.fillRect(0, 0, 256, 256);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  window.__paintBlob = (rgb) => {
+    g.clearRect(0, 0, 256, 256); const q = rgb.join(',');
+    const gr = g.createRadialGradient(128, 128, 8, 128, 128, 126); gr.addColorStop(0, `rgba(${q},0.42)`); gr.addColorStop(0.5, `rgba(${q},0.2)`); gr.addColorStop(1, `rgba(${q},0)`);
+    g.fillStyle = gr; g.fillRect(0, 0, 256, 256); t.needsUpdate = true;
+  }; window.__paintBlob([52, 84, 48]);
   const blob = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 3.4), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false }));
   blob.rotation.x = -Math.PI / 2; blob.position.y = -1.22; blob.renderOrder = -1; scene.add(blob);
 }
@@ -657,7 +707,7 @@ async function setWood(id) {
    TOOL MODEL  (turned handle, brass ferrule, steel blade)
    ============================================================================= */
 const toolGroup = new THREE.Group(); toolGroup.visible = false; scene.add(toolGroup);
-const toolBlades = {};
+const toolBlades = {}, toolParts = {};
 const steel = new THREE.MeshStandardMaterial({ color: 0xdfe4e6, metalness: 1, roughness: 0.24, envMapIntensity: 1.3, side: THREE.DoubleSide });
 const brass = new THREE.MeshStandardMaterial({ color: 0xc9a255, metalness: 0.95, roughness: 0.34, envMapIntensity: 1.1 });
 const handleMat = new THREE.MeshStandardMaterial({ color: 0xc89868, roughness: 0.55, metalness: 0 });
@@ -666,18 +716,28 @@ loadTex('textures/' + TEX_Q + '/oak_veneer_01_diff.jpg', true).then((t) => { t.r
   const pts = [[0.0, 0], [0.024, 0], [0.028, 0.02], [0.034, 0.08], [0.042, 0.17], [0.046, 0.28], [0.043, 0.38], [0.034, 0.46], [0.022, 0.5], [0.0, 0.51]].map(([r, y]) => new THREE.Vector2(r, y));
   const handle = new THREE.Mesh(new THREE.LatheGeometry(pts, 36), handleMat); handle.position.y = 0.37; handle.castShadow = true;
   const fer = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.026, 0.07, 28), brass); fer.position.y = 0.335; fer.castShadow = true;
-  toolGroup.add(handle, fer);
+  toolGroup.add(handle, fer); toolParts.handle = handle; toolParts.fer = fer;
   // gouge: shallow half-pipe that narrows to the tip
   const gouge = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.022, 0.30, 26, 1, true, -Math.PI * 0.5, Math.PI), steel); gouge.position.y = 0.15; gouge.castShadow = true;
   const chisel = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.30, 0.01), steel); chisel.position.y = 0.15; chisel.castShadow = true;
   const ks = new THREE.Shape(); ks.moveTo(-0.022, 0.30); ks.lineTo(0.022, 0.30); ks.lineTo(0.022, 0.1); ks.lineTo(0, 0); ks.lineTo(-0.022, 0.12); ks.closePath();
   const knife = new THREE.Mesh(new THREE.ExtrudeGeometry(ks, { depth: 0.008, bevelEnabled: false }), steel); knife.position.z = -0.004; knife.castShadow = true;
   const kg = new THREE.Group(); kg.add(knife);
-  toolBlades.gouge = gouge; toolBlades.chisel = chisel; toolBlades.knife = kg;
+  // sanding block: a sheet of paper wrapped under a small wooden block with a rounded grip
+  const sg = new THREE.Group();
+  const cv = document.createElement('canvas'); cv.width = cv.height = 128; { const cg = cv.getContext('2d'); cg.fillStyle = '#c3a979'; cg.fillRect(0, 0, 128, 128);
+    for (let i = 0; i < 2600; i++) { cg.fillStyle = Math.random() < 0.5 ? 'rgba(120,92,52,0.35)' : 'rgba(240,222,180,0.4)'; cg.fillRect(Math.random() * 128, Math.random() * 128, 1.4, 1.4); } }
+  const paperTex = new THREE.CanvasTexture(cv); paperTex.colorSpace = THREE.SRGBColorSpace; paperTex.wrapS = paperTex.wrapT = THREE.RepeatWrapping; paperTex.repeat.set(2, 1.2);
+  const paperMat = new THREE.MeshStandardMaterial({ map: paperTex, roughness: 1, metalness: 0 });
+  const padM = new THREE.Mesh(new THREE.BoxGeometry(0.125, 0.006, 0.075), paperMat); padM.position.y = 0.003; padM.castShadow = true;
+  const blk = new THREE.Mesh(new THREE.BoxGeometry(0.108, 0.03, 0.062), handleMat); blk.position.y = 0.021; blk.castShadow = true;
+  const grip = new THREE.Mesh(new THREE.CapsuleGeometry(0.015, 0.05, 6, 14), handleMat); grip.rotation.z = Math.PI / 2; grip.position.y = 0.049; grip.castShadow = true;
+  sg.add(padM, blk, grip);
+  sg.scale.setScalar(1.45); toolBlades.gouge = gouge; toolBlades.chisel = chisel; toolBlades.knife = kg; toolBlades.sander = sg;
   for (const b of Object.values(toolBlades)) { b.visible = false; toolGroup.add(b); }
 }
 toolGroup.scale.setScalar(0.95);
-let toolKey = 'gouge'; function setTool(k) { toolKey = k; for (const [n, b] of Object.entries(toolBlades)) b.visible = n === TOOLS[k].blade; document.querySelectorAll('#tools .tag').forEach((b) => b.classList.toggle('active', b.dataset.tool === k)); }
+let toolKey = 'gouge'; function setTool(k) { toolKey = k; for (const [n, b] of Object.entries(toolBlades)) b.visible = n === TOOLS[k].blade; toolParts.handle.visible = toolParts.fer.visible = TOOLS[k].kind !== 'sand'; document.querySelectorAll('#tools .tag').forEach((b) => b.classList.toggle('active', b.dataset.tool === k)); }
 
 /* =============================================================================
    SHAVINGS + DUST
@@ -890,6 +950,44 @@ window.addEventListener('keydown', (e) => {
   else if ((e.ctrlKey || e.metaKey) && k === 'y') { e.preventDefault(); redo(); }
 });
 
+/* ---- sanding: relax the field toward its neighbourhood average inside a soft round brush ---- */
+function sandSegment(A, B, mul) {
+  const t0 = performance.now(), T = TOOLS.sand, { h, NX, NY, NZ, F, B: BAND } = V, R = T.r, k = T.k, kx = k, ky = k * NX, kz = k * NX * NY;
+  const reach = R + h;
+  const lx = Math.max(k, Math.floor((Math.min(A.x, B.x) - reach - V.x0) / h)), hx = Math.min(NX - 1 - k, Math.ceil((Math.max(A.x, B.x) + reach - V.x0) / h));
+  const ly = Math.max(k, Math.floor((Math.min(A.y, B.y) - reach - V.y0) / h)), hy = Math.min(NY - 1 - k, Math.ceil((Math.max(A.y, B.y) + reach - V.y0) / h));
+  const lz = Math.max(k, Math.floor((Math.min(A.z, B.z) - reach - V.z0) / h)), hz = Math.min(NZ - 1 - k, Math.ceil((Math.max(A.z, B.z) + reach - V.z0) / h));
+  if (lx > hx || ly > hy || lz > hz) return 0;
+  const abx = B.x - A.x, aby = B.y - A.y, abz = B.z - A.z, ab2 = abx * abx + aby * aby + abz * abz || 1e-9, str = T.strength * Math.min(mul, 1.6);
+  const idx = [], val = [], R2 = R * R;
+  for (let z = lz; z <= hz; z++) { const pz = V.z0 + z * h;
+    for (let y = ly; y <= hy; y++) { const py = V.y0 + y * h, rb = cellIndex(0, y, z);
+      for (let x = lx; x <= hx; x++) {
+        const i = rb + x, old = F[i]; const ao = old < 0 ? -old : old; if (ao > 3.6 * h) continue;
+        const px = V.x0 + x * h;
+        let tt = ((px - A.x) * abx + (py - A.y) * aby + (pz - A.z) * abz) / ab2; tt = tt < 0 ? 0 : tt > 1 ? 1 : tt;
+        const dx = px - (A.x + abx * tt), dy = py - (A.y + aby * tt), dz = pz - (A.z + abz * tt), d2 = dx * dx + dy * dy + dz * dz;
+        if (d2 >= R2) continue;
+        const q = 1 - d2 / R2, wf = ao < 2 * h ? 1 : 1 - (ao - 2 * h) / (1.6 * h);
+        const avg = (F[i + kx] + F[i - kx] + F[i + ky] + F[i - ky] + F[i + kz] + F[i - kz]) / 6;
+        let delta = avg - old; if (delta < 0) delta *= 0.4;      // wear high spots down; only gently fill hollows
+        const nv0 = old + q * q * wf * str * delta; if (Math.abs(nv0 - old) < 3e-5) continue;
+        idx.push(i); val.push(nv0 > BAND ? BAND : nv0 < -BAND ? -BAND : nv0);
+      } } }
+  const n = idx.length;
+  for (let j = 0; j < n; j++) {
+    const i = idx[j], x = i % NX, y = ((i / NX) | 0) % NY, z = (i / (NX * NY)) | 0, ci = chunkOf(x, y, z);
+    if (strokeSnap && !strokeSnap.has(ci)) strokeSnap.set(ci, chunkCopy(ci));
+    strokeChanged.add(ci); F[i] = val[j];
+  }
+  if (n) markDirtyBox(lx, ly, lz, hx, hy, hz);
+  PERF.stampMs.push(performance.now() - t0); if (PERF.stampMs.length > 400) PERF.stampMs.shift();
+  return n;
+}
+function spawnDust(pos, nrm) {
+  for (let k = 0; k < 3; k++) { const d = dustState[dustNext]; dustNext = (dustNext + 1) % DUST; d.p.copy(pos).addScaledVector(nrm, 0.01); d.v.copy(nrm).multiplyScalar(rnd(0.03, 0.16)).add(_v.set(rnd(-0.06, 0.06), rnd(0.02, 0.1), rnd(-0.06, 0.06))); d.life = 0; d.max = rnd(1.0, 1.8); }
+}
+
 /* carve stroke -> swept tool segments in the SDF */
 const lastFxN = new THREE.Vector3(), _t = new THREE.Vector3();
 let strokeDir = 0;
@@ -900,10 +998,12 @@ function passDepth(p, h) {                 // going back over the same spot (in 
   return 1 + 0.9 * Math.min(6, n * T.step / (T.r * 1.0));
 }
 function stampSeg(p, A, B, spd, depthMul) {
-  const changed = carveSegment(A.obj, B.obj, A.no, B.no, toolKey, depthMul);
+  const sanding = TOOLS[toolKey].kind === 'sand';
+  const changed = sanding ? sandSegment(A.obj, B.obj, depthMul) : carveSegment(A.obj, B.obj, A.no, B.no, toolKey, depthMul);
   if (!current) return;
   current.stamps++; current.len = (current.len || 0) + A.obj.distanceTo(B.obj); current.path.push({ p: B.obj.clone(), L: current.len }); if (current.path.length > 1500) current.path.shift();
   _t.copy(B.nw).sub(lastFxN); if (_t.lengthSq() < 1e-8) _t.set(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)); _t.setLength(1); lastFxN.copy(B.nw);
+  if (sanding) { spawnDust(B.pw, B.nw); toolPush = 0.35; Sfx.sand(THREE.MathUtils.clamp(0.7 + spd * 0.4, 0.6, 1.0)); return; }
   if (changed) { spawnShavings(B.pw, 0, _t.clone().multiplyScalar(0.6), B.nw); toolPush = 1; Sfx.carve(WOODS[currentWood].pitch, THREE.MathUtils.clamp(0.7 + spd * 0.5, 0.6, 1.1), strokeDir); }
 }
 function carveAt(p, x, y, first) {
@@ -944,7 +1044,8 @@ function updateTool(dt) {
   if (hit) {
     toolN.copy(hh.nw);
     camera.matrixWorld.extractBasis(_camR, _camU, _az); // _az = camera back
-    _ay.copy(toolN).multiplyScalar(0.9).addScaledVector(_camR, 0.5).addScaledVector(_camU, 0.62).normalize();
+    if (TOOLS[toolKey].kind === 'sand') _ay.copy(toolN).addScaledVector(_camR, 0.1).addScaledVector(_camU, 0.14).normalize();
+    else _ay.copy(toolN).multiplyScalar(0.9).addScaledVector(_camR, 0.5).addScaledVector(_camU, 0.62).normalize();
     _az.copy(camera.position).sub(_hp).normalize(); _az.addScaledVector(_ay, -_az.dot(_ay)).normalize();
     _ax2.crossVectors(_ay, _az); _m.makeBasis(_ax2, _ay, _az); _tq.setFromRotationMatrix(_m);
     toolLift += ((carving ? 0.015 : 0.14) - toolLift) * (1 - Math.exp(-10 * dt));
@@ -972,6 +1073,44 @@ for (const [id, w] of Object.entries(WOODS)) {
 for (const [id, t] of Object.entries(TOOLS)) {
   const b = document.createElement('button'); b.className = 'tag'; b.dataset.tool = id; b.textContent = t.name; b.onclick = () => setTool(id); toolsEl.appendChild(b);
 }
+/* ---- turntable auto-spin: left/right turn the log about its own long axis, up/down tumble it about the horizontal screen axis ---- */
+const SPIN_SPEEDS = [0.2, 0.42, 0.75];                    // rad/s: slow, medium, fast (all calm)
+const SPIN = { dir: null, speed: 1, w: 0, kind: 'long', sign: 1 };
+const spinBtns = { left: document.getElementById('btnSpinL'), right: document.getElementById('btnSpinR'), up: document.getElementById('btnSpinU'), down: document.getElementById('btnSpinD') };
+const _sa = new THREE.Vector3(), _sq = new THREE.Quaternion(), _wx = new THREE.Vector3(1, 0, 0), _oy = new THREE.Vector3(0, 1, 0);
+function setSpin(dir) {
+  if (SPIN.dir === dir) dir = null;
+  SPIN.dir = dir;
+  if (dir === 'left' || dir === 'right') { SPIN.kind = 'long'; _sa.copy(_oy).applyQuaternion(ballQ); SPIN.sign = Math.abs(_sa.y) > 0.2 ? (_sa.y >= 0 ? 1 : -1) : (_sa.x >= 0 ? 1 : -1); }
+  else if (dir) SPIN.kind = 'screen';
+  for (const [k, b] of Object.entries(spinBtns)) { b.classList.toggle('on', k === dir); b.setAttribute('aria-pressed', k === dir); }
+}
+function setSpinSpeed(i) { SPIN.speed = i; document.querySelectorAll('.spd').forEach((b) => b.classList.toggle('active', +b.dataset.spd === i)); }
+for (const [k, b] of Object.entries(spinBtns)) b.onclick = () => setSpin(k);
+document.querySelectorAll('.spd').forEach((b) => (b.onclick = () => setSpinSpeed(+b.dataset.spd)));
+setSpinSpeed(1);
+function updateSpin(dt) {
+  const dirSign = { right: 1, left: -1, down: 1, up: -1 }[SPIN.dir] || 0, target = dirSign * SPIN_SPEEDS[SPIN.speed];
+  SPIN.w += (target - SPIN.w) * (1 - Math.exp(-2.4 * dt));                   // ease in and out
+  if (Math.abs(SPIN.w) < 1e-3 && !SPIN.dir) { SPIN.w = 0; return; }
+  if (SPIN.kind === 'long') _sa.copy(_oy).applyQuaternion(targetQ).multiplyScalar(SPIN.sign); else _sa.copy(_wx);
+  targetQ.premultiply(_sq.setFromAxisAngle(_sa.normalize(), SPIN.w * dt));
+}
+/* ---- room colours: five small swatches ---- */
+let currentBg = 0;
+function setBg(i) {
+  currentBg = i; const b = BACKGROUNDS[i], st = document.documentElement.style;
+  st.setProperty('--bg0', b.c[0]); st.setProperty('--bg1', b.c[1]); st.setProperty('--bg2', b.c[2]);
+  const c1 = new THREE.Color(b.c[1]); st.setProperty('--bgload', `rgba(${Math.round(c1.r * 255)}, ${Math.round(c1.g * 255)}, ${Math.round(c1.b * 255)}, .85)`);
+  hemi.groundColor.setHex(b.ground); window.__paintBlob(b.shadow);
+  document.querySelectorAll('#bgRow .swatch').forEach((el, j) => { el.classList.toggle('active', j === i); el.setAttribute('aria-pressed', j === i); });
+  try { localStorage.setItem('whittle-bg', i); } catch (e) { /* private mode */ }
+}
+BACKGROUNDS.forEach((b, i) => {
+  const el = document.createElement('button'); el.className = 'swatch'; el.title = b.name; el.setAttribute('aria-label', 'Background ' + b.name);
+  el.style.background = `linear-gradient(135deg, ${b.c[0]} 0%, ${b.c[1]} 55%, ${b.c[2]} 100%)`; el.onclick = () => setBg(i); document.getElementById('bgRow').appendChild(el);
+});
+try { const sv = +localStorage.getItem('whittle-bg'); if (sv >= 0 && sv < BACKGROUNDS.length && localStorage.getItem('whittle-bg') !== null) setBg(sv); else setBg(0); } catch (e) { setBg(0); }
 btnUndo.onclick = undo; btnRedo.onclick = redo; document.getElementById('btnReset').onclick = resetBlock;
 const btnSound = document.getElementById('btnSound');
 btnSound.onclick = () => {
@@ -995,12 +1134,13 @@ function frame(now) {
     const sp = angVel.length();
     if (sp > 0.02) { _ax.copy(angVel).normalize(); _dq.setFromAxisAngle(_ax, sp * dt); targetQ.premultiply(_dq); angVel.multiplyScalar(Math.exp(-3.4 * dt)); } else angVel.set(0, 0, 0);
   }
+  updateSpin(dt);
   targetQ.normalize(); _iq.copy(ballQ);
   ballQ.slerp(targetQ, 1 - Math.exp(-32 * dt)).normalize();
   _qs.copy(ballQ).multiply(_iq.invert()); rotSpeed = 2 * Math.acos(Math.min(1, Math.abs(_qs.w))) / Math.max(dt, 1e-3);
   Sfx.rotate(rotSpeed);
   // keep carving under a held finger while the ball turns beneath it
-  if (rotSpeed > 0.4) for (const p of pointers.values()) if (p.role === 'carve') carveAt(p, p.x, p.y, false);
+  if (rotSpeed > 0.08) for (const p of pointers.values()) if (p.role === 'carve') carveAt(p, p.x, p.y, false);
   updateCamera(dt); updateTool(dt); updateParticles(dt);
   for (const p of pointers.values()) if (p.role === 'carve') dwellCarve(p, now);
   pumpMeshing();
@@ -1035,7 +1175,9 @@ window.__wood = {
   screenOf(x, y, z) { const v = new THREE.Vector3(x, y, z).applyQuaternion(ballQ).project(camera); return { x: (v.x + 1) / 2 * W, y: (1 - v.y) / 2 * H }; },
   hit(px, py) { const h = hitLog(px, py); return h && { p: h.obj.toArray(), n: h.no.toArray() }; }, LOGINFO: LOG,
   setEuler(x, y, z) { ballQ.setFromEuler(new THREE.Euler(x, y, z, 'XYZ')); targetQ.copy(ballQ); },
-  setZoomNow(z) { zoomT = z; }, THREE, setWood, setTool, undo, redo, resetBlock,
+  setZoomNow(z) { zoomT = z; }, THREE, setWood, setTool, undo, redo, resetBlock, setSpin, setSpinSpeed, setBg,
+  get spin() { return { dir: SPIN.dir, w: SPIN.w, speed: SPIN.speed, kind: SPIN.kind }; }, get bg() { return currentBg; }, get tool() { return toolKey; },
+  fieldAt(x, y, z) { return sampleField(x, y, z, false); },
   perf() {
     const avg = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0), mx = (a) => (a.length ? Math.max(...a) : 0);
     return { grid: [V.NX, V.NY, V.NZ], cell: V.h, chunks: V.NCH, chunkSize: CS, meshes: chunkMesh.filter(Boolean).length, tris: triCount(), initMs: PERF.initMs, firstMeshMs: PERF.firstMeshMs,
